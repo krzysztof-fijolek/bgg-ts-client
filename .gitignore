@@ -5,3 +5,4 @@ dist/
 debug
 coverage
 .claude/settings.local.json
+docs/
