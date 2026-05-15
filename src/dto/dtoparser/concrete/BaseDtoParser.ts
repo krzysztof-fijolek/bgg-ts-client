@@ -1,41 +1,41 @@
-import { JsonParser } from "jackson-js";
-import { BggParseError } from "../../../errors";
-import { IDtoParser } from "../interface";
+import {
+  toArray, attr, text, int, num, bool,
+  dateIso, dateBggLocal, dateRfc2822, extras,
+} from './helpers';
+import { mapName, mapLink, mapPoll, mapPollSummary, mapThingVersion } from './subMappers';
+import { IDtoParser } from '../interface';
 
-export abstract class BaseDtoParser<T> implements IDtoParser<T> {
-    parser: JsonParser<T>;
+export abstract class BaseDtoParser<TResponse> implements IDtoParser<TResponse> {
+  abstract parse(parsedXml: any): TResponse;
 
-    constructor(private dtoName: string) {
-        this.parser = new JsonParser<T>();
-        this.parser.defaultContext.features!.deserialization.FAIL_ON_UNKNOWN_PROPERTIES = false;
-    }
+  protected toArray<U>(v: U | U[] | undefined | null): U[] { return toArray(v); }
+  protected attr<U = string>(node: any, key: string, defaultValue?: U): U | undefined {
+    return attr<U>(node, key, defaultValue);
+  }
+  protected text(node: any): string | undefined { return text(node); }
+  protected int(v: unknown, d?: number): number | undefined { return int(v, d); }
+  protected num(v: unknown, d?: number): number | undefined { return num(v, d); }
+  protected bool(v: unknown): boolean | undefined { return bool(v); }
+  protected dateIso(v: unknown): Date | undefined { return dateIso(v); }
+  protected dateBggLocal(v: unknown): Date | undefined { return dateBggLocal(v); }
+  protected dateRfc2822(v: unknown): Date | undefined { return dateRfc2822(v); }
+  protected extras(node: any, knownAttrs: string[], knownChildren: string[]): Record<string, unknown> {
+    return extras(node, knownAttrs, knownChildren);
+  }
 
-    protected abstract extractData(jsonData: any): any;
-    protected abstract getDtoClass(): any;
+  protected mapName = mapName;
+  protected mapLink = mapLink;
+  protected mapPoll = mapPoll;
+  protected mapPollSummary = mapPollSummary;
+  protected mapThingVersion = mapThingVersion;
+}
 
-    protected postProcess(items: T[]): T[] {
-        return items;
-    }
+export abstract class BaseListItemDtoParser<TItem> extends BaseDtoParser<TItem[]> {
+  parse(parsedXml: any): TItem[] {
+    const data = this.extractData(parsedXml);
+    return this.toArray(data).map((raw) => this.mapItem(raw));
+  }
 
-    jsonToDto(jsonData: any): Promise<T[]> {
-        return new Promise<T[]>((resolve, reject) => {
-            try {
-                const data = this.extractData(jsonData);
-                if (data === null || data === undefined) {
-                    resolve([]);
-                    return;
-                }
-                const result = this.parser.transform(data, {
-                    mainCreator: () => [Array, [this.getDtoClass()]]
-                });
-                resolve(this.postProcess(result));
-            } catch (error) {
-                reject(
-                    new BggParseError(
-                        `Failed to parse ${this.dtoName} DTO: ${error instanceof Error ? error.message : String(error)}`
-                    )
-                );
-            }
-        });
-    }
+  protected abstract extractData(parsedXml: any): any;
+  protected abstract mapItem(raw: any): TItem;
 }

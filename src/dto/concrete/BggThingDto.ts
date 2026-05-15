@@ -1,167 +1,141 @@
-import {
-  JsonAlias,
-  JsonClassType,
-  JsonDeserialize,
-  JsonManagedReference,
-  JsonProperty,
-} from 'jackson-js';
-import { IBggDto } from '../interface';
-import { BggPollDto } from './subdto/BggPollDto';
-import {
-  BggStatisticsPaginatedDto,
-  BggThingVideoPaginatedDto,
-  BggThingCommentPaginatedDto,
-} from './paginated';
-import {
-  BggLinkDto,
-  BggThingMarketlistingsDto,
-  BggThingVersionDto,
-} from './subdto';
+export interface BggNameDto {
+  type: 'primary' | 'alternate' | undefined;
+  sortindex: number | undefined;
+  value: string | undefined;
+}
 
-export class BggThingDto implements IBggDto {
-  @JsonProperty()
-  @JsonClassType({ type: () => [Number] })
-  @JsonAlias({ values: ['@_id'] })
-  id!: number;
+export interface BggLinkDto {
+  type: string | undefined;
+  id: number | undefined;
+  value: string | undefined;
+  inbound: boolean | undefined;
+}
 
-  name!: string;
+export type BggPollDto =
+  | {
+      name: 'suggested_numplayers';
+      title: string | undefined;
+      totalvotes: number | undefined;
+      results: Array<{
+        numplayers: string | undefined;
+        results: Array<{ value: string | undefined; numvotes: number | undefined }>;
+      }>;
+    }
+  | {
+      name: 'suggested_playerage';
+      title: string | undefined;
+      totalvotes: number | undefined;
+      results: Array<{ value: string | undefined; numvotes: number | undefined }>;
+    }
+  | {
+      name: 'language_dependence';
+      title: string | undefined;
+      totalvotes: number | undefined;
+      results: Array<{ level: number | undefined; value: string | undefined; numvotes: number | undefined }>;
+    };
 
-  @JsonProperty({ value: 'name' })
-  @JsonClassType({ type: () => [Array, [String]] })
-  @JsonAlias({ values: ['name'] })
-  @JsonDeserialize({
-    using: (value: any) => {
-      if (Array.isArray(value)) return value.map((item: any) => item?.['@_value']).filter(Boolean);
-      return [];
-    },
-  })
-  alternateNames!: string[];
+export interface BggPollSummaryDto {
+  name: string | undefined;
+  title: string | undefined;
+  results: Array<{ name: string | undefined; value: string | undefined }>;
+}
 
-  @JsonProperty()
-  @JsonClassType({ type: () => [String] })
-  @JsonAlias({ values: ['@_type'] })
-  type!: string;
+export interface BggThingVersionDto {
+  type: string | undefined;
+  id: number | undefined;
+  thumbnail: string | undefined;
+  image: string | undefined;
+  name: string | undefined;
+  canonicalname: string | undefined;
+  yearpublished: number | undefined;
+  productcode: string | undefined;
+  width: number | undefined;
+  length: number | undefined;
+  depth: number | undefined;
+  weight: number | undefined;
+  links: BggLinkDto[];
+  extras: Record<string, unknown>;
+}
 
-  @JsonProperty()
-  @JsonClassType({ type: () => [String] })
-  description!: string;
+export interface BggThingRankDto {
+  type: string | undefined;
+  id: number | undefined;
+  name: string | undefined;
+  friendlyname: string | undefined;
+  value: number | undefined;
+  bayesaverage: number | undefined;
+}
 
-  @JsonProperty()
-  @JsonClassType({ type: () => [String] })
-  thumbnail!: string;
+export interface BggThingStatsDto {
+  page: number | undefined;
+  usersrated: number | undefined;
+  average: number | undefined;
+  bayesaverage: number | undefined;
+  stddev: number | undefined;
+  median: number | undefined;
+  owned: number | undefined;
+  trading: number | undefined;
+  wanting: number | undefined;
+  wishing: number | undefined;
+  numcomments: number | undefined;
+  numweights: number | undefined;
+  averageweight: number | undefined;
+  ranks: BggThingRankDto[];
+}
 
-  @JsonProperty()
-  @JsonClassType({ type: () => [String] })
-  image!: string;
+export interface BggVideoDto {
+  id: number;
+  title: string | undefined;
+  category: string | undefined;
+  language: string | undefined;
+  link: string | undefined;
+  username: string | undefined;
+  userid: number | undefined;
+  postdate: Date | undefined;
+}
 
-  @JsonProperty()
-  @JsonClassType({ type: () => [Number] })
-  @JsonDeserialize({
-    using: (value: []) => value.map((item) => item['@_value'])[0],
-  })
-  yearpublished!: number;
+export interface BggCommentDto {
+  username: string | undefined;
+  rating: number | undefined;
+  value: string | undefined;
+}
 
-  @JsonProperty()
-  @JsonClassType({ type: () => [Number] })
-  @JsonDeserialize({
-    using: (value: []) => value.map((item) => item['@_value'])[0],
-  })
-  minplayers!: number;
+export interface BggThingCommentsDto {
+  totalitems: number;
+  page: number;
+  items: BggCommentDto[];
+}
 
-  @JsonProperty()
-  @JsonClassType({ type: () => [Number] })
-  @JsonDeserialize({
-    using: (value: []) => value.map((item) => item['@_value'])[0],
-  })
-  maxplayers!: number;
+export interface BggMarketplaceItemDto {
+  listdate: Date | undefined;
+  price: { currency: string | undefined; value: number | undefined };
+  condition: string | undefined;
+  notes: string | undefined;
+  link: { href: string | undefined; title: string | undefined };
+}
 
-  @JsonProperty()
-  @JsonClassType({ type: () => [Number] })
-  @JsonDeserialize({
-    using: (value: []) => value.map((item) => item['@_value'])[0],
-  })
-  playingtime!: number;
-
-  @JsonProperty()
-  @JsonClassType({ type: () => [Number] })
-  @JsonDeserialize({
-    using: (value: []) => value.map((item) => item['@_value'])[0],
-  })
-  minplaytime!: number;
-
-  @JsonProperty()
-  @JsonClassType({ type: () => [Number] })
-  @JsonDeserialize({
-    using: (value: []) => value.map((item) => item['@_value'])[0],
-  })
-  maxplaytime!: number;
-
-  @JsonProperty()
-  @JsonClassType({ type: () => [Number] })
-  @JsonDeserialize({
-    using: (value: []) => value.map((item) => item['@_value'])[0],
-  })
-  minage!: number;
-
-  @JsonProperty()
-  @JsonClassType({ type: () => [Array, [BggLinkDto]] })
-  @JsonManagedReference()
-  @JsonAlias({ values: ['link'] })
-  links!: BggLinkDto[];
-
-  @JsonProperty()
-  @JsonClassType({ type: () => [BggStatisticsPaginatedDto] })
-  @JsonManagedReference()
-  @JsonDeserialize({
-    //eslint-disable-next-line @typescript-eslint/no-explicit-any
-    using: (items: any[]) => items[0],
-  })
-  statistics!: BggStatisticsPaginatedDto;
-
-  @JsonProperty()
-  @JsonClassType({ type: () => [BggThingVideoPaginatedDto] })
-  @JsonManagedReference()
-  @JsonDeserialize({
-    //eslint-disable-next-line @typescript-eslint/no-explicit-any
-    using: (items: any[]) => items[0],
-  })
-  videos!: BggThingVideoPaginatedDto;
-
-  @JsonProperty()
-  @JsonClassType({ type: () => [BggThingCommentPaginatedDto] })
-  @JsonManagedReference()
-  @JsonDeserialize({
-    //eslint-disable-next-line @typescript-eslint/no-explicit-any
-    using: (items: any[]) => items[0],
-  })
-  comments!: BggThingCommentPaginatedDto;
-
-  @JsonProperty()
-  @JsonClassType({ type: () => [Array, [BggThingMarketlistingsDto]] })
-  @JsonManagedReference()
-  @JsonDeserialize({
-    //eslint-disable-next-line @typescript-eslint/no-explicit-any
-    using: (items: any[]) => items[0]?.listing,
-  })
-  marketplacelistings!: BggThingMarketlistingsDto[];
-
-  @JsonProperty()
-  @JsonClassType({ type: () => [Array, [BggPollDto]] })
-  @JsonManagedReference()
-  @JsonAlias({ values: ['poll'] })
-  polls!: BggPollDto[];
-
-  @JsonProperty()
-  @JsonClassType({ type: () => [Array, [BggThingVersionDto]] })
-  @JsonManagedReference()
-  @JsonDeserialize({
-    //eslint-disable-next-line @typescript-eslint/no-explicit-any
-    using: (items: any[]) => items[0]?.item,
-  })
-  versions!: BggThingVersionDto[];
-
-  @JsonProperty()
-  @JsonClassType({ type: () => [Object] })
-  @JsonAlias({ values: ['poll-summary'] })
-  pollSummary?: any;
+export interface BggThingDto {
+  id: number;
+  type: string | undefined;
+  thumbnail: string | undefined;
+  image: string | undefined;
+  names: BggNameDto[];
+  alternateNames: string[];
+  description: string | undefined;
+  yearpublished: number | undefined;
+  minplayers: number | undefined;
+  maxplayers: number | undefined;
+  playingtime: number | undefined;
+  minplaytime: number | undefined;
+  maxplaytime: number | undefined;
+  minage: number | undefined;
+  links: BggLinkDto[];
+  polls: BggPollDto[];
+  pollSummary: BggPollSummaryDto[] | undefined;
+  statistics: BggThingStatsDto | undefined;
+  videos: BggVideoDto[] | undefined;
+  comments: BggThingCommentsDto | undefined;
+  marketplace: BggMarketplaceItemDto[] | undefined;
+  versions: BggThingVersionDto[] | undefined;
+  extras: Record<string, unknown>;
 }

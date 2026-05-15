@@ -15,7 +15,7 @@ export class BggThingClient
     builder: IQueryBuilder<IThingRequest>,
     fetcher: IFetcher<string, string>,
     responseParser: IResponseParser<string, any>,
-    dtoParser: IDtoParser<BggThingDto>,
+    dtoParser: IDtoParser<BggThingDto[]>,
     paginator: IRequestPaginator
   ) {
     super('thing', THING_QUERY_LIMIT, builder, fetcher, responseParser, dtoParser, paginator);

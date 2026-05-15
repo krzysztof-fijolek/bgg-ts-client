@@ -6,3 +6,7 @@ debug
 coverage
 .claude/settings.local.json
 docs/
+.env
+.env.*
+!.env.example
+results/

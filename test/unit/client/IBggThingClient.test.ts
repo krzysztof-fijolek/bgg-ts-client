@@ -37,7 +37,7 @@ describe('IBggThingClient', () => {
 
     xmlResponseParserMock.prototype.parseResponse.mockResolvedValue({});
 
-    bggThingDtoParserMock.prototype.jsonToDto.mockResolvedValue([]);
+    bggThingDtoParserMock.prototype.parse.mockReturnValue([]);
 
     // test('should call dependency one times each', async () => {
     //     textFetcherMock.prototype.doFetch.mockImplementation((query) => {

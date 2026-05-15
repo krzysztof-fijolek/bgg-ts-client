@@ -15,7 +15,7 @@ export class BggFamilyClient
         builder: IQueryBuilder<IFamilyRequest>,
         fetcher: IFetcher<string, string>,
         responseParser: IResponseParser<string, any>,
-        dtoParser: IDtoParser<BggFamilyDto>,
+        dtoParser: IDtoParser<BggFamilyDto[]>,
         paginator: IRequestPaginator
     ) {
         super('family', FAMILY_QUERY_LIMIT, builder, fetcher, responseParser, dtoParser, paginator);

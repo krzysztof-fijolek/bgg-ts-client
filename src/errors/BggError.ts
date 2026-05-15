@@ -33,3 +33,30 @@ export class BggClientError extends Error {
     this.cause = cause;
   }
 }
+
+export class BggTimeoutError extends BggApiError {
+  readonly attempts: number;
+
+  constructor(url: string, attempts: number) {
+    super(202, url, `BGG queued response did not complete after ${attempts} retries`);
+    this.name = 'BggTimeoutError';
+    this.attempts = attempts;
+  }
+}
+
+export class BggRateLimitError extends BggApiError {
+  readonly retryAfter: number | undefined;
+  readonly attempts: number;
+
+  constructor(
+    statusCode: number,
+    url: string,
+    retryAfter: number | undefined,
+    attempts: number,
+  ) {
+    super(statusCode, url, `BGG rate-limited (status ${statusCode}) after ${attempts} retries`);
+    this.name = 'BggRateLimitError';
+    this.retryAfter = retryAfter;
+    this.attempts = attempts;
+  }
+}

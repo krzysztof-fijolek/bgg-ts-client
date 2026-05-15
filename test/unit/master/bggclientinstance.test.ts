@@ -1,4 +1,5 @@
 import { BggClient } from '../../../src/master';
+import { RetryingFetcher } from '../../../src/fetcher';
 
 describe('BggClient', () => {
     it('should be composed by all clients', async () => {
@@ -35,4 +36,22 @@ describe('BggClient', () => {
             expect(() => BggClient.Create(undefined as any)).toThrow(expectedMessage);
         });
     });
+});
+
+describe('BggClient.Create — retry wiring', () => {
+  it('wraps the TextFetcher in a RetryingFetcher by default', () => {
+    const client = BggClient.Create({ apiKey: 'TEST_KEY' });
+    // Reach into one of the resource clients to inspect its fetcher:
+    const fetcher = (client.thing as any).fetcher;
+    expect(fetcher).toBeInstanceOf(RetryingFetcher);
+  });
+
+  it('accepts a retry option override without throwing', () => {
+    expect(() =>
+      BggClient.Create({
+        apiKey: 'TEST_KEY',
+        retry: { rateLimited: { maxAttempts: 1 } },
+      }),
+    ).not.toThrow();
+  });
 });

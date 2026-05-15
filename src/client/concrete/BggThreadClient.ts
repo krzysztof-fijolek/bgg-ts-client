@@ -7,13 +7,13 @@ import { IBggThreadClient } from "../interface";
 import { BaseBggClient } from "./BaseBggClient";
 
 export class BggThreadClient
-    extends BaseBggClient<IThreadRequest, BggThreadDto>
+    extends BaseBggClient<IThreadRequest, BggThreadDto[]>
     implements IBggThreadClient {
     constructor(
         builder: IQueryBuilder<IThreadRequest>,
         fetcher: IFetcher<string, string>,
         responseParser: IResponseParser<string, any>,
-        dtoParser: IDtoParser<BggThreadDto>
+        dtoParser: IDtoParser<BggThreadDto[]>
     ) {
         super('thread', builder, fetcher, responseParser, dtoParser);
     }

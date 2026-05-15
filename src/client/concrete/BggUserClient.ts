@@ -7,13 +7,13 @@ import { IBggUserClient } from "../interface";
 import { BaseBggClient } from "./BaseBggClient";
 
 export class BggUserClient
-    extends BaseBggClient<IUserRequest, BggUserDto>
+    extends BaseBggClient<IUserRequest, BggUserDto[]>
     implements IBggUserClient {
     constructor(
         builder: IQueryBuilder<IUserRequest>,
         fetcher: IFetcher<string, string>,
         responseParser: IResponseParser<string, any>,
-        dtoParser: IDtoParser<BggUserDto>
+        dtoParser: IDtoParser<BggUserDto[]>
     ) {
         super('user', builder, fetcher, responseParser, dtoParser);
     }

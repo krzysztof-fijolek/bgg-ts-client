@@ -15,7 +15,7 @@ export class BggForumlistClient
         builder: IQueryBuilder<IForumlistRequest>,
         fetcher: IFetcher<string, string>,
         responseParser: IResponseParser<string, any>,
-        dtoParser: IDtoParser<BggForumlistDto>,
+        dtoParser: IDtoParser<BggForumlistDto[]>,
         paginator: IRequestPaginator
     ) {
         super('forumlist', FORUMLIST_QUERY_LIMIT, builder, fetcher, responseParser, dtoParser, paginator);

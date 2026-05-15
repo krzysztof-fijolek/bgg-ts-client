@@ -1,4 +1,4 @@
-import { BggApiError, BggParseError, BggClientError } from '../../../src/errors';
+import { BggApiError, BggParseError, BggClientError, BggTimeoutError, BggRateLimitError } from '../../../src/errors';
 
 describe('BggErrors', () => {
     describe('BggApiError', () => {
@@ -48,4 +48,36 @@ describe('BggErrors', () => {
             expect(error.message).toContain('collection');
         });
     });
+});
+
+describe('BggTimeoutError', () => {
+  it('extends BggApiError with status 202 and exposes attempts/url', () => {
+    const err = new BggTimeoutError('https://example.com/q', 8);
+    expect(err).toBeInstanceOf(BggApiError);
+    expect(err).toBeInstanceOf(Error);
+    expect(err.name).toBe('BggTimeoutError');
+    expect(err.statusCode).toBe(202);
+    expect(err.url).toBe('https://example.com/q');
+    expect(err.attempts).toBe(8);
+    expect(err.message).toMatch(/8/);
+  });
+});
+
+describe('BggRateLimitError', () => {
+  it('extends BggApiError, preserves status, exposes retryAfter (ms) and attempts', () => {
+    const err = new BggRateLimitError(429, 'https://example.com/q', 5000, 4);
+    expect(err).toBeInstanceOf(BggApiError);
+    expect(err).toBeInstanceOf(Error);
+    expect(err.name).toBe('BggRateLimitError');
+    expect(err.statusCode).toBe(429);
+    expect(err.url).toBe('https://example.com/q');
+    expect(err.retryAfter).toBe(5000);
+    expect(err.attempts).toBe(4);
+  });
+
+  it('accepts undefined retryAfter when no header was sent', () => {
+    const err = new BggRateLimitError(503, 'https://example.com/q', undefined, 5);
+    expect(err.retryAfter).toBeUndefined();
+    expect(err.statusCode).toBe(503);
+  });
 });

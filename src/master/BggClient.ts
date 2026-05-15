@@ -1,7 +1,8 @@
 import { IBggThingClient, IBggFamilyClient, IBggForumlistClient, IBggForumClient, BggThingClient, BggFamilyClient, BggForumlistClient, BggForumClient, IBggThreadClient, BggThreadClient, BggUserClient, IBggUserClient, IBggGuildClient, BggGuildClient, IBggPlaysClient, BggPlayClient, IBggCollectionClient, BggCollectionClient, IBggSearchClient, BggSearchClient, IBggHotClient, BggHotClient } from "../client";
 import { BggClientOptions } from "../client/dto/BggClientOptions";
 import { BggFamilyDtoParser, BggThingDtoParser, BggForumlistDtoParser, BggForumDtoParser, BggThreadDtoParser, BggUserDtoParser, BggGuildDtoParser, BggPlayDtoParser, BggCollectionDtoParser, BggSearchDtoParser, BggHotDtoParser } from "../dto";
-import { IFetcher, TextFetcher } from "../fetcher";
+import { IFetcher, TextFetcher, RetryingFetcher, resolveRetryOptions } from "../fetcher";
+import type { RetryOptions } from "../fetcher";
 import { IRequestPaginator, RequestPaginator } from "../paginator";
 import { GenericQueryBuilder } from "../query";
 import { IFamilyRequest, IForumlistRequest, IThingRequest, IForumRequest, IThreadRequest, IUserRequest, IGuildRequest, IPlaysRequest, ICollectionRequest, ISearchRequest, IHotItemsRequest } from "../request";
@@ -27,8 +28,12 @@ export class BggClient {
     readonly search: Omit<IBggSearchClient, "builder" | "fetcher" | "responseParser" | "resource" | "dtoParser">;
     readonly hot: Omit<IBggHotClient, "builder" | "fetcher" | "responseParser" | "resource" | "dtoParser">;
 
-    private constructor(apiKey: string) {
-        const fetcher: IFetcher<string, string> = new TextFetcher(apiKey);
+    private constructor(apiKey: string, cookie?: string, retry?: RetryOptions) {
+        const inner = new TextFetcher(apiKey, cookie);
+        const fetcher: IFetcher<string, string> = new RetryingFetcher(
+            inner,
+            resolveRetryOptions(retry),
+        );
         const responseParser: IResponseParser<string, any> = new XmlResponseParser();
         const paginator: IRequestPaginator = new RequestPaginator();
 
@@ -53,7 +58,7 @@ export class BggClient {
             );
         }
         if (!BggClient.instance) {
-            BggClient.instance = new BggClient(options.apiKey);
+            BggClient.instance = new BggClient(options.apiKey, options.cookie, options.retry);
         }
         return BggClient.instance;
     }

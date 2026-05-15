@@ -7,13 +7,13 @@ import { IBggGuildClient } from "../interface";
 import { BaseBggClient } from "./BaseBggClient";
 
 export class BggGuildClient
-    extends BaseBggClient<IGuildRequest, BggGuildDto>
+    extends BaseBggClient<IGuildRequest, BggGuildDto[]>
     implements IBggGuildClient {
     constructor(
         builder: IQueryBuilder<IGuildRequest>,
         fetcher: IFetcher<string, string>,
         responseParser: IResponseParser<string, any>,
-        dtoParser: IDtoParser<BggGuildDto>
+        dtoParser: IDtoParser<BggGuildDto[]>
     ) {
         super('guild', builder, fetcher, responseParser, dtoParser);
     }

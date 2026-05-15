@@ -1,1 +1,7 @@
-export { BggApiError, BggParseError, BggClientError } from './BggError';
+export {
+  BggApiError,
+  BggClientError,
+  BggParseError,
+  BggTimeoutError,
+  BggRateLimitError,
+} from './BggError';

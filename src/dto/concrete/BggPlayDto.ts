@@ -1,35 +1,35 @@
-import { JsonAlias, JsonClassType, JsonIgnoreProperties, JsonManagedReference, JsonProperty } from "jackson-js";
-import { IBggDto } from "../interface";
-import { BggPlaysPlayDto } from "./subdto";
+export interface BggPlaysDto {
+  username: string | undefined;
+  userid: number | undefined;
+  total: number | undefined;
+  page: number | undefined;
+  termsofuse: string | undefined;
+  plays: BggPlayDto[];
+}
 
-@JsonIgnoreProperties({ value: ['@_termsofuse'] })
-export class BggPlayDto implements IBggDto {
+export interface BggPlayDto {
+  id: number;
+  date: Date | undefined;
+  quantity: number | undefined;
+  length: number | undefined;
+  incomplete: boolean | undefined;
+  nowinstats: boolean | undefined;
+  location: string | undefined;
+  item: { name: string | undefined; objecttype: string | undefined; objectid: number };
+  comments: string | undefined;
+  players: BggPlayPlayerDto[];
+  extras: Record<string, unknown>;
+}
 
-    id!: number;
-
-    @JsonProperty()
-    @JsonClassType({ type: () => [Number] })
-    @JsonAlias({ values: ["@_userid"] })
-    userid!: number;
-
-    @JsonProperty()
-    @JsonClassType({ type: () => [Number] })
-    @JsonAlias({ values: ["@_total"] })
-    total!: number;
-
-    @JsonProperty()
-    @JsonClassType({ type: () => [Number] })
-    @JsonAlias({ values: ["@_page"] })
-    page!: number;
-
-    @JsonProperty()
-    @JsonClassType({ type: () => [String] })
-    @JsonAlias({ values: ["@_username"] })
-    username!: string;
-
-    @JsonProperty()
-    @JsonClassType({ type: () => [Array, [BggPlaysPlayDto]] })
-    @JsonAlias({ values: ["play"] })
-    @JsonManagedReference()
-    plays!: BggPlaysPlayDto[];
+export interface BggPlayPlayerDto {
+  username: string | undefined;
+  userid: number | undefined;
+  name: string | undefined;
+  startposition: string | undefined;
+  color: string | undefined;
+  score: string | undefined;
+  new: boolean | undefined;
+  rating: number | undefined;
+  win: boolean | undefined;
+  extras: Record<string, unknown>;
 }

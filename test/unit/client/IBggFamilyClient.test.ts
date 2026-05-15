@@ -19,7 +19,7 @@ beforeEach(() => {
     jest.clearAllMocks();
     textFetcherMock.prototype.doFetch.mockResolvedValue('');
     xmlResponseParserMock.prototype.parseResponse.mockResolvedValue({});
-    dtoParserMock.prototype.jsonToDto.mockResolvedValue([]);
+    dtoParserMock.prototype.parse.mockReturnValue([]);
 });
 
 describe('IBggFamilyClient', () => {
@@ -36,7 +36,7 @@ describe('IBggFamilyClient', () => {
 
         expect(textFetcherMock.prototype.doFetch).toHaveBeenCalledTimes(1);
         expect(xmlResponseParserMock.prototype.parseResponse).toHaveBeenCalledTimes(1);
-        expect(dtoParserMock.prototype.jsonToDto).toHaveBeenCalledTimes(1);
+        expect(dtoParserMock.prototype.parse).toHaveBeenCalledTimes(1);
     });
 
     test('query() should hit the family resource URL', async () => {

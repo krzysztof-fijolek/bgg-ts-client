@@ -4,8 +4,8 @@ export type PaginationRequestDto<T> = {
     request: T;
 }
 
-export type ProgressResponseDto<T> = {
+export type ProgressResponseDto<TResponse> = {
     current: number;
     total: number;
-    data: T[];
+    data: TResponse;
 }

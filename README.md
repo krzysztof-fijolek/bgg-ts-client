@@ -13,7 +13,7 @@ A TypeScript client for the official BoardGameGeek XML API v2.
 - :ballot_box_with_check: Easy to use
 - :ballot_box_with_check: Typescript written
 - :ballot_box_with_check: Promisified
-- :ballot_box_with_check: thing, family, forum, thread, user, guild, play, collection endpoints
+- :ballot_box_with_check: thing, family, forumlist, forum, thread, user, guild, play, collection, search, hot endpoints
 - :ballot_box_with_check: Structured error handling with typed error classes
 
 ![](/docs/thing.gif)
@@ -54,6 +54,63 @@ Initialize BggClient and get singleton instance
 ```js
 const client = BggClient.Create({ apiKey: 'YOUR_API_KEY' });
 ```
+
+### Cookie auth (private collections)
+
+Some endpoints — most notably `collection` with `showprivate=1` — only return data for the authenticated user. Pass a session cookie alongside your API key:
+
+```ts
+const client = BggClient.Create({
+  apiKey: 'YOUR_API_KEY',
+  cookie: 'bggusername=foo; bggpassword=...; SessionID=...',
+});
+```
+
+To obtain the cookie, log in to boardgamegeek.com in a browser, open DevTools → Application/Storage → Cookies → `boardgamegeek.com`, and copy the cookie header value verbatim. Cookies expire — re-issue when needed.
+
+> Note: cookie auth is realistically Node-only. Browsers will block cross-origin cookie requests to `boardgamegeek.com` unless you proxy through your own server.
+
+### Retry policy
+
+The client retries transient failures automatically. Four independent policies handle the kinds of failures BGG returns:
+
+| Bucket | Triggers on | Default `baseDelayMs` | Default `maxDelayMs` | Default `maxAttempts` |
+|---|---|---|---|---|
+| `queued` | HTTP 202 (BGG queueing collection requests) | 2000 | 30000 | 8 |
+| `rateLimited` | HTTP 429 or 503 | 2000 | 30000 | 5 |
+| `serverError` | other HTTP 5xx | 1000 | 10000 | 3 |
+| `networkError` | fetch/connect/timeout | 1000 | 10000 | 3 |
+
+Each retry waits `min(baseDelayMs * 2^(attempt-1), maxDelayMs)` plus jitter. Override any subset; missing keys keep the defaults:
+
+```ts
+const client = BggClient.Create({
+  apiKey: 'YOUR_API_KEY',
+  retry: {
+    rateLimited: { maxAttempts: 8, maxDelayMs: 60000 },
+  },
+});
+```
+
+When retries exhaust, the client throws a typed error (see below).
+
+### Errors
+
+All errors are subclasses of `BggClientError` (which carries the endpoint name and the underlying cause). Inspect the cause to disambiguate.
+
+- **`BggClientError`** — wraps everything thrown from a `query()`. `endpoint` + `cause`.
+- **`BggApiError`** — HTTP error from BGG (or its error envelope at HTTP 200). `statusCode` + `url` + `message`.
+- **`BggTimeoutError`** — extends `BggApiError`. Thrown after `networkError` retries exhaust on connect/timeout failures.
+- **`BggRateLimitError`** — extends `BggApiError`. Thrown after `rateLimited` retries exhaust on HTTP 429.
+- **`BggParseError`** — XML or DTO parse failure. `rawData` truncated to 500 chars.
+
+`instanceof BggApiError` matches `BggTimeoutError` and `BggRateLimitError` too, so existing checks keep working.
+
+### Field types
+
+DTO fields use proper TypeScript types where BGG's wire format is unambiguous: dates are `Date` objects (e.g. `play.date`, `collection.status.lastmodified`, `forum.lastpostdate`), boolean-ish XML attributes (`"0"`/`"1"`, `"yes"`/`"no"`) are `boolean`, and numeric attributes are `number`. Missing or malformed values are `undefined` rather than empty strings.
+
+Every DTO also carries an `extras: Record<string, unknown>` field. When BGG adds new XML attributes or elements that the typed schema doesn't yet model, they appear here verbatim — your code can read them without waiting for a client release.
 
 ## API
 
@@ -171,7 +228,9 @@ Request plays logged by a particular user or for a particular item.
 ### Examples
 
 ```ts
-const plays: BggPlayDto[] = await client.play.query({ username: 'mattiabanned' });
+const response: BggPlaysDto = await client.play.query({ username: 'mattiabanned' });
+// wrapper carries BGG metadata: username, userid, total, page, termsofuse
+const plays: BggPlayDto[] = response.plays;
 ```
 
 ## Collection
@@ -181,19 +240,47 @@ Request the collection of a particular user.
 ### Examples
 
 ```ts
-const collections: BggCollectionDto[]  = await client.collection.query({ username: 'mattiabanned', excludesubtype: ["boardgameaccessory"] });
+const response: BggCollectionDto = await client.collection.query({ username: 'mattiabanned', excludesubtype: ["boardgameaccessory"] });
+// wrapper carries BGG metadata: totalitems, pubdate, termsofuse
+const items: BggCollectionItemDto[] = response.items;
+// each item's name is a plain string; sortindex is exposed separately as `nameSortindex`
+```
+
+## Search
+
+Search BGG for items by name.
+
+### Examples
+
+```ts
+const response: BggSearchDto = await client.search.query({ query: 'gloomhaven', type: 'boardgame', exact: 1 });
+// wrapper carries BGG metadata: total, termsofuse
+const results: BggSearchItemDto[] = response.items;
+```
+
+## Hot
+
+Get the current BGG hotness list.
+
+### Examples
+
+```ts
+const hot: BggHotDto[] = await client.hot.query({ type: 'boardgame' });
 ```
 
 ## Error Handling
 
-All errors thrown by the client are wrapped in a `BggClientError`, which includes the endpoint name and the underlying cause. You can inspect the `cause` to determine whether the failure was an HTTP error or a parse error.
-
-- **`BggClientError`** — wraps all errors; includes `endpoint` and `cause`
-- **`BggApiError`** — HTTP failures; includes `statusCode` and `url`
-- **`BggParseError`** — XML/DTO parse failures; includes truncated `rawData`
+All errors thrown from a `query()` call are wrapped in a `BggClientError`. Inspect `cause` to distinguish HTTP failures from parse failures, and use `instanceof` against the specific subclasses for finer control. See the [Errors](#errors) section above for what each class represents.
 
 ```ts
-import { BggClient, BggClientError, BggApiError, BggParseError } from 'bgg-ts-client';
+import {
+  BggClient,
+  BggClientError,
+  BggApiError,
+  BggTimeoutError,
+  BggRateLimitError,
+  BggParseError,
+} from 'bgg-ts-client';
 
 const client = BggClient.Create({ apiKey: 'YOUR_API_KEY' });
 
@@ -203,12 +290,13 @@ try {
   if (error instanceof BggClientError) {
     console.log(error.endpoint); // e.g. "thing"
 
-    if (error.cause instanceof BggApiError) {
-      console.log(error.cause.statusCode); // e.g. 500
-      console.log(error.cause.url);
-    }
-
-    if (error.cause instanceof BggParseError) {
+    if (error.cause instanceof BggRateLimitError) {
+      console.log('Rate-limit retries exhausted; back off further.');
+    } else if (error.cause instanceof BggTimeoutError) {
+      console.log('Network/timeout retries exhausted.');
+    } else if (error.cause instanceof BggApiError) {
+      console.log(error.cause.statusCode, error.cause.url);
+    } else if (error.cause instanceof BggParseError) {
       console.log(error.cause.rawData); // truncated to 500 chars
     }
   }

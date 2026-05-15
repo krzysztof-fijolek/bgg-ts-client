@@ -1,20 +1,13 @@
-import { JsonAlias, JsonClassType, JsonIgnoreProperties, JsonManagedReference, JsonProperty } from "jackson-js";
-import { IBggDto } from "../interface";
-import { BggSearchItemDto } from "./subdto";
+export interface BggSearchDto {
+  total: number | undefined;
+  termsofuse: string | undefined;
+  items: BggSearchItemDto[];
+}
 
-@JsonIgnoreProperties({ value: ['@_termsofuse'] })
-export class BggSearchDto implements IBggDto {
-
-    id!: number;
-
-    @JsonProperty()
-    @JsonClassType({ type: () => [Number] })
-    @JsonAlias({ values: ["@_total"] })
-    total!: number;
-
-    @JsonProperty()
-    @JsonClassType({ type: () => [Array, [BggSearchItemDto]] })
-    @JsonAlias({ values: ["item"] })
-    @JsonManagedReference()
-    items!: BggSearchItemDto[];
+export interface BggSearchItemDto {
+  id: number;
+  type: string | undefined;
+  name: { type: 'primary' | 'alternate' | undefined; sortindex: number | undefined; value: string | undefined };
+  yearpublished: number | undefined;
+  extras: Record<string, unknown>;
 }

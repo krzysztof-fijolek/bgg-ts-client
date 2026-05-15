@@ -7,13 +7,13 @@ import { IBggForumClient } from "../interface";
 import { BaseBggClient } from "./BaseBggClient";
 
 export class BggForumClient
-    extends BaseBggClient<IForumRequest, BggForumDto>
+    extends BaseBggClient<IForumRequest, BggForumDto[]>
     implements IBggForumClient {
     constructor(
         builder: IQueryBuilder<IForumRequest>,
         fetcher: IFetcher<string, string>,
         responseParser: IResponseParser<string, any>,
-        dtoParser: IDtoParser<BggForumDto>
+        dtoParser: IDtoParser<BggForumDto[]>
     ) {
         super('forum', builder, fetcher, responseParser, dtoParser);
     }

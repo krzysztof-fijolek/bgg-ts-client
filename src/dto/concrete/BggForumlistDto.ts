@@ -1,22 +1,18 @@
-import { JsonAlias, JsonClassType, JsonIgnoreProperties, JsonProperty } from "jackson-js";
-import { IBggDto } from "../interface";
-import { BggForumlistForumDto } from "./BggForumlistForumDto";
+export interface BggForumlistDto {
+  type: string | undefined;
+  id: number;
+  forums: BggForumDescriptorDto[];
+  extras: Record<string, unknown>;
+}
 
-@JsonIgnoreProperties({ value: ['@_termsofuse'] })
-export class BggForumlistDto implements IBggDto {
-
-    @JsonProperty()
-    @JsonClassType({ type: () => [Number] })
-    @JsonAlias({ values: ["@_id"] })
-    id!: number;
-
-    @JsonProperty()
-    @JsonClassType({ type: () => [String] })
-    @JsonAlias({ values: ["@_type"] })
-    type!: string;
-
-    @JsonProperty()
-    @JsonClassType({ type: () => [Array, [BggForumlistForumDto]] })
-    @JsonAlias({ values: ["forum"] })
-    forums!: BggForumlistForumDto[];
+export interface BggForumDescriptorDto {
+  id: number;
+  groupid: number | undefined;
+  title: string | undefined;
+  noposting: boolean | undefined;
+  description: string | undefined;
+  numthreads: number | undefined;
+  numposts: number | undefined;
+  lastpostdate: Date | undefined;
+  extras: Record<string, unknown>;
 }

@@ -1,4 +1,4 @@
-import { IBggDto, IDtoParser } from "../../dto";
+import { IDtoParser } from "../../dto";
 import { BggClientError } from "../../errors";
 import { IFetcher } from "../../fetcher";
 import { IQueryBuilder } from "../../query";
@@ -6,12 +6,12 @@ import { IRequest } from "../../request";
 import { IResponseParser } from "../../responseparser";
 import { BGG_API_BASE_URL } from "../../constants";
 
-export abstract class BaseBggClient<TRequest extends IRequest, TDto extends IBggDto> {
+export abstract class BaseBggClient<TRequest extends IRequest, TResponse> {
     readonly resource: string;
     readonly builder: IQueryBuilder<TRequest>;
     readonly fetcher: IFetcher<string, string>;
     readonly responseParser: IResponseParser<string, any>;
-    readonly dtoParser: IDtoParser<TDto>;
+    readonly dtoParser: IDtoParser<TResponse>;
     protected readonly endpointName: string;
 
     constructor(
@@ -19,7 +19,7 @@ export abstract class BaseBggClient<TRequest extends IRequest, TDto extends IBgg
         builder: IQueryBuilder<TRequest>,
         fetcher: IFetcher<string, string>,
         responseParser: IResponseParser<string, any>,
-        dtoParser: IDtoParser<TDto>
+        dtoParser: IDtoParser<TResponse>
     ) {
         this.endpointName = endpointName;
         this.resource = `${BGG_API_BASE_URL}/${endpointName}`;
@@ -29,7 +29,7 @@ export abstract class BaseBggClient<TRequest extends IRequest, TDto extends IBgg
         this.dtoParser = dtoParser;
     }
 
-    async query(request: TRequest): Promise<TDto[]> {
+    async query(request: TRequest): Promise<TResponse> {
         try {
             return await this.internalQuery(request);
         } catch (error) {
@@ -38,10 +38,10 @@ export abstract class BaseBggClient<TRequest extends IRequest, TDto extends IBgg
         }
     }
 
-    protected async internalQuery(request: TRequest): Promise<TDto[]> {
+    protected async internalQuery(request: TRequest): Promise<TResponse> {
         const querystring = this.builder.build(request);
         const xml = await this.fetcher.doFetch(`${this.resource}?${querystring}`);
         const jsonData = await this.responseParser.parseResponse(xml);
-        return await this.dtoParser.jsonToDto(jsonData);
+        return this.dtoParser.parse(jsonData);
     }
 }

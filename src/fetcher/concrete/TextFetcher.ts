@@ -1,71 +1,49 @@
-import { IFetcher } from '../interface';
-import { BggApiError } from '../../errors';
-import { RETRY_DELAY_MS, MAX_RETRY_ATTEMPTS } from '../../constants';
 import fetch from 'isomorphic-unfetch';
+import { IFetcher } from '../interface';
+import { RawHttpError } from './RawHttpError';
 
 export class TextFetcher implements IFetcher<string, string> {
-  apiKey: string;
+  readonly apiKey: string;
+  readonly cookie: string | undefined;
 
-  constructor(apiKey: string) {
+  constructor(apiKey: string, cookie?: string) {
     this.apiKey = apiKey;
+    this.cookie = cookie;
   }
 
   async doFetch(query: string): Promise<string> {
-    let response = await this.internalFetch(query);
-    let retries = 0;
+    const headers: Record<string, string> = {
+      Authorization: 'Bearer ' + this.apiKey,
+    };
+    if (this.cookie) {
+      headers.Cookie = this.cookie;
+    }
+    const response = await fetch(query, { headers });
 
-    // 202 = collection endpoint queued, retry later.
-    // 429/503 = rate-limited or overloaded; honor Retry-After if BGG sent one.
-    while (this.isRetryable(response.status) && retries < MAX_RETRY_ATTEMPTS) {
-      await this.delay(this.retryDelayFor(response));
-      response = await this.internalFetch(query);
-      retries++;
+    if (response.ok && response.status !== 202) {
+      return response.text();
     }
 
-    if (this.isRetryable(response.status)) {
-      throw new BggApiError(
-        response.status,
-        query,
-        response.status === 202
-          ? `BGG API still processing after ${MAX_RETRY_ATTEMPTS} retries`
-          : `BGG API rate-limited (status ${response.status}) after ${MAX_RETRY_ATTEMPTS} retries`
-      );
-    }
+    const retryAfterMs = parseRetryAfter(response.headers?.get?.('Retry-After'));
+    const bodyPreview = await response
+      .text()
+      .then((t) => (t || '').slice(0, 500))
+      .catch(() => undefined);
 
-    if (!response.ok) {
-      const body = await response.text().catch(() => '');
-      throw new BggApiError(response.status, query, body || undefined);
-    }
-
-    return response.text();
+    throw new RawHttpError(response.status, query, retryAfterMs, bodyPreview);
   }
+}
 
-  isRetryable(status: number): boolean {
-    return status === 202 || status === 429 || status === 503;
+function parseRetryAfter(header: string | null | undefined): number | undefined {
+  if (!header) return undefined;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return seconds * 1000;
   }
-
-  retryDelayFor(response: any): number {
-    const header = response?.headers?.get?.('Retry-After');
-    if (header) {
-      const seconds = Number(header);
-      if (Number.isFinite(seconds) && seconds > 0) return seconds * 1000;
-    }
-    return RETRY_DELAY_MS;
+  const dateMs = Date.parse(header);
+  if (Number.isFinite(dateMs)) {
+    const delta = dateMs - Date.now();
+    return delta > 0 ? delta : 0;
   }
-
-  async internalFetch(query: string): Promise<any> {
-    const response = await fetch(query, {
-      headers: {
-        Authorization: 'Bearer ' + this.apiKey,
-      },
-    });
-
-    return response;
-  }
-
-  async delay(waitFor: number): Promise<any> {
-    return new Promise((resolve) => {
-      setTimeout(resolve, waitFor);
-    });
-  }
+  return undefined;
 }

@@ -7,13 +7,13 @@ import { IBggHotClient } from "../interface";
 import { BaseBggClient } from "./BaseBggClient";
 
 export class BggHotClient
-    extends BaseBggClient<IHotItemsRequest, BggHotDto>
+    extends BaseBggClient<IHotItemsRequest, BggHotDto[]>
     implements IBggHotClient {
     constructor(
         builder: IQueryBuilder<IHotItemsRequest>,
         fetcher: IFetcher<string, string>,
         responseParser: IResponseParser<string, any>,
-        dtoParser: IDtoParser<BggHotDto>
+        dtoParser: IDtoParser<BggHotDto[]>
     ) {
         super('hot', builder, fetcher, responseParser, dtoParser);
     }

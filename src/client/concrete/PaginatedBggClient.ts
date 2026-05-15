@@ -1,4 +1,4 @@
-import { IBggDto, IDtoParser } from "../../dto";
+import { IDtoParser } from "../../dto";
 import { BggClientError } from "../../errors";
 import { IFetcher } from "../../fetcher";
 import { IRequestPaginator } from "../../paginator";
@@ -8,12 +8,12 @@ import { IResponseParser } from "../../responseparser";
 import { ProgressResponseDto, QueryOptions } from "../dto";
 import { BaseBggClient } from "./BaseBggClient";
 
-export abstract class PaginatedBggClient<TRequest extends IRequest, TDto extends IBggDto>
-    extends BaseBggClient<TRequest, TDto> {
+export abstract class PaginatedBggClient<TRequest extends IRequest, TItem>
+    extends BaseBggClient<TRequest, TItem[]> {
 
     readonly paginator: IRequestPaginator;
     protected readonly queryLimit: number;
-    progressHandler?: (progress: ProgressResponseDto<TDto>) => void;
+    progressHandler?: (progress: ProgressResponseDto<TItem[]>) => void;
 
     constructor(
         endpointName: string,
@@ -21,7 +21,7 @@ export abstract class PaginatedBggClient<TRequest extends IRequest, TDto extends
         builder: IQueryBuilder<TRequest>,
         fetcher: IFetcher<string, string>,
         responseParser: IResponseParser<string, any>,
-        dtoParser: IDtoParser<TDto>,
+        dtoParser: IDtoParser<TItem[]>,
         paginator: IRequestPaginator
     ) {
         super(endpointName, builder, fetcher, responseParser, dtoParser);
@@ -29,11 +29,11 @@ export abstract class PaginatedBggClient<TRequest extends IRequest, TDto extends
         this.paginator = paginator;
     }
 
-    async query(request: TRequest): Promise<TDto[]> {
+    async query(request: TRequest): Promise<TItem[]> {
         try {
             if (Array.isArray(request.id) && request.id.length > this.queryLimit) {
                 const pages = this.paginator.paginate<TRequest>(request, this.queryLimit);
-                const collection: TDto[] = [];
+                const collection: TItem[] = [];
                 // Pages are fetched sequentially on purpose: BGG rate-limits aggressively
                 // (HTTP 429/503) and a single user-facing query that fans out N pages in
                 // parallel will reliably trip the limit. The fetcher retries on 429/503,
@@ -54,12 +54,12 @@ export abstract class PaginatedBggClient<TRequest extends IRequest, TDto extends
     async queryWithProgress(
         request: TRequest,
         progressOptions?: QueryOptions,
-        progressHandler?: (progress: ProgressResponseDto<TDto>) => void
+        progressHandler?: (progress: ProgressResponseDto<TItem[]>) => void
     ): Promise<void> {
         const pages = this.paginator.paginate<TRequest>(request, progressOptions?.limit);
         for (const page of pages) {
             const data = await this.internalQuery(page.request);
-            const progress: ProgressResponseDto<TDto> = {
+            const progress: ProgressResponseDto<TItem[]> = {
                 current: page.current,
                 total: page.total,
                 data,
