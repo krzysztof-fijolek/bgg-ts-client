@@ -47,6 +47,7 @@ package root:
 | `BggSearchItemDto` | `BggSearchItemDto` |
 | `BggForumlistForumDto` | `BggForumDescriptorDto` |
 | `BggGuildMemeberDto` *(typo)* | nested inside `BggGuildDto` |
+| `BggThingMarketlistingsDto` | `BggMarketplaceItemDto` *(and `BggThingDto.marketplacelistings` → `marketplace`)* |
 
 #### Errors
 
@@ -73,6 +74,11 @@ below.
 |---|---|---|---|
 | `BggThingDto` | `name` (single) | `string` | replaced by `names: BggNameDto[]` (each with `type: 'primary' \| 'alternate'`, `sortindex`, `value`). `alternateNames: string[]` is preserved and is now derived from `names`. |
 | `BggThingDto` | `pollSummary` | `any` | `BggPollSummaryDto[] \| undefined` |
+| `BggThingDto` | `statistics` | `BggStatisticsPaginatedDto` (`statistics.ratings.average`, `statistics.ratings.averageweight`, `statistics.ratings.ranks`, …) | **flattened** to `BggThingStatsDto \| undefined`. The `.ratings` layer is gone — read `statistics.average`, `statistics.averageweight`, `statistics.ranks` directly. |
+| `BggThingDto` | `marketplacelistings` → `marketplace` | `BggThingMarketlistingsDto[]` | **renamed** to `marketplace: BggMarketplaceItemDto[] \| undefined` |
+| `BggThingDto` | `videos` | `BggThingVideoPaginatedDto` (paginated wrapper) | `BggVideoDto[] \| undefined` |
+| `BggThingDto` | `comments` | `BggThingCommentPaginatedDto` | `BggThingCommentsDto \| undefined` (same `{ totalitems, page, items }` shape, renamed type) |
+| `BggThingDto` | `polls` | `BggPollDto[]` where `BggPollResultDto` = `{ numplayers, resultItemList: [{ level, value, numvotes }] }` | `BggPollDto[]` is now a **discriminated union on `name`** (`suggested_numplayers` \| `suggested_playerage` \| `language_dependence`), `totalvotes` is `number`, and `results` is typed per poll. **`resultItemList` is removed** — read `results` directly. |
 | `BggCollectionStatusDto` (was `BggCollectionItemStatusDto`) | `own`, `prevowned`, `fortrade`, `want`, `wanttoplay`, `wanttobuy`, `wishlist`, `preordered` | `"0"` / `"1"` string | `boolean \| undefined` |
 | `BggCollectionStatusDto` | `lastmodified` | `string` | `Date \| undefined` |
 | `BggPlayDto` | `date` | `string` | `Date \| undefined` (ISO) |

@@ -35,6 +35,107 @@ npm i bgg-ts-client
 yarn add bgg-ts-client
 ```
 
+## Breaking changes (migrating from 0.2 → 0.3)
+
+0.3 is a major internal rewrite. The high-level `BggClient` API (`.query()` /
+`.queryWithProgress()` per endpoint) is unchanged, but imports, DTO type names, and
+several field shapes changed. Full detail with before/after tables is in
+[`CHANGELOG.md`](./CHANGELOG.md). Everything that can break existing code:
+
+### Imports & exports
+
+- **Per-item DTOs are now exported from the package root.** In 0.2 the root only exported
+  `BggClient` and the error classes, so consumers deep-imported types from
+  `bgg-ts-client/dist/esm/dto/concrete/subdto/…`. Those internal folders
+  (`dto/concrete/subdto/` and `dto/concrete/paginated/`) **have been removed** — deep
+  imports into them break. Import from the root instead:
+
+  ```ts
+  // 0.2
+  import { BggCollectionItemDto } from 'bgg-ts-client/dist/esm/dto/concrete/subdto/BggCollectionItemDto';
+  // 0.3
+  import { BggCollectionItemDto, BggThingDto } from 'bgg-ts-client';
+  ```
+
+- **Removed standalone types:** `BggArticleDto`, `BggForumlistForumDto`,
+  `BggForumThreadDto` (standalone file), `BggGuildMemberDto` / `BggGuildMemeberDto`,
+  `BggThingMarketlistingsDto`, `BggStatisticsPaginatedDto`, `BggStatisticsRatingDto`,
+  `BggStatisticsRatingRanksDto`, `BggThingVideoPaginatedDto`,
+  `BggThingCommentPaginatedDto`, `BggPollResultDto`, `BggPollResultItemDto`, and the
+  `BggPlaysPlay*` family. Their data now lives inline on the endpoint DTOs listed below.
+
+- **`IDtoParser`** no longer exposes `jsonToDto` or a `parser` field — use the synchronous
+  `parse(parsedXml)`.
+
+- **Dependencies:** `jackson-js` removed; `fast-xml-parser` bumped `^3.18` → `^4.5`.
+
+### Type renames
+
+| 0.2 | 0.3 |
+|---|---|
+| `BggCollectionItemStatusDto` | `BggCollectionStatusDto` |
+| `BggCollectionItemStatsDto` | `BggCollectionStatsDto` |
+| `BggPlaysPlayDto` | `BggPlayDto` *(⚠ meaning changed — see below)* |
+| `BggPlaysPlayPlayerDto` | `BggPlayPlayerDto` |
+| `BggForumlistForumDto` | `BggForumDescriptorDto` |
+| `BggThingMarketlistingsDto` | `BggMarketplaceItemDto` |
+| `BggGuildMemeberDto` *(typo)* | nested inside `BggGuildDto` |
+
+### `BggPlayDto` meaning changed
+
+In 0.2, `BggPlayDto` was the **wrapper** returned by `client.play.query()`
+(`username`, `userid`, `total`, `page`, `plays`). In 0.3 that wrapper is the new
+**`BggPlaysDto`**, and `BggPlayDto` is a **single play**. Re-type references that touch
+`.plays` / `.username` as `BggPlaysDto`.
+
+### `BggThingDto` field changes
+
+- `name: string` (single) is **removed** — use `names: BggNameDto[]` (each with
+  `type: 'primary' | 'alternate'`, `sortindex`, `value`). `alternateNames: string[]` is
+  retained and derived from `names`.
+- `statistics` is **flattened**: was `BggStatisticsPaginatedDto` with a nested
+  `.ratings` object (`statistics.ratings.average`, `statistics.ratings.averageweight`,
+  `statistics.ratings.ranks`). Now `statistics: BggThingStatsDto | undefined` with those
+  fields **directly on it** — `statistics.average`, `statistics.averageweight`,
+  `statistics.ranks`. The `.ratings` layer is gone.
+- `marketplacelistings: BggThingMarketlistingsDto[]` **renamed** to
+  `marketplace: BggMarketplaceItemDto[] | undefined`.
+- `videos` was a paginated wrapper (`BggThingVideoPaginatedDto`) → now
+  `videos: BggVideoDto[] | undefined`.
+- `comments: BggThingCommentPaginatedDto` → `comments: BggThingCommentsDto | undefined`
+  (same `{ totalitems, page, items }` shape).
+- `polls` restructured: `BggPollDto[]` is now a **discriminated union on `name`**
+  (`suggested_numplayers` | `suggested_playerage` | `language_dependence`), `totalvotes`
+  is a `number`, and `results` is typed per poll. **`resultItemList` is removed** — read
+  `results` directly.
+- `pollSummary: any` → `pollSummary: BggPollSummaryDto[] | undefined`.
+- Previously-required scalars (`type`, `description`, `yearpublished`, …) are now
+  `| undefined`; guard them under `strictNullChecks`.
+
+### Field type coercions (strings/flags → real types)
+
+BGG's `"0"`/`"1"` flags, `"yes"`/`"no"`, dates, and numeric strings are now parsed into
+`boolean`, `Date`, and `number`. Notable cases:
+
+- **Collection** — `BggCollectionStatusDto` flags (`own`, `prevowned`, `fortrade`, `want`,
+  `wanttoplay`, `wanttobuy`, `wishlist`, `preordered`) `"0"`/`"1"` → `boolean | undefined`;
+  `lastmodified` `string` → `Date | undefined`. New `nameSortindex` field.
+- **Plays** — `BggPlayDto.date` → `Date | undefined`; `incomplete`, `nowinstats` →
+  `boolean | undefined`. `BggPlayPlayerDto`: `new`/`win` → `boolean | undefined`,
+  `rating` → `number | undefined`, `score` → `string | undefined`.
+- **Dates elsewhere** — `BggForumDescriptorDto.lastpostdate`, `BggForumDto.lastpostdate`,
+  `BggForumThreadDto.postdate`/`lastpostdate`, `BggGuildDto.created`,
+  `BggUserDto.lastlogin`, `BggVideoDto.postdate`, `BggMarketplaceItemDto.listdate` →
+  `Date | undefined`. The BGG "never" sentinel (`Thu, 01 Jan 1970 …`) is preserved as
+  `new Date(0)`, not normalized away.
+- `BggLinkDto.inbound: boolean | undefined` is now exposed.
+
+### Errors
+
+New `BggTimeoutError` and `BggRateLimitError` (both extend `BggApiError`) are thrown when
+the `networkError` / `rateLimited` retry buckets exhaust. Existing
+`instanceof BggApiError` checks keep matching — see [Errors](#errors).
+
 ## Usage
 
 In Node.js (commonjs) environment
