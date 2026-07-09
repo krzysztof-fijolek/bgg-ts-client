@@ -1,0 +1,60 @@
+import * as main from '../../src/index';
+import * as browser from '../../src/index.browser';
+
+/**
+ * package.json's `exports` map forbids deep imports into dist, so anything a
+ * consumer needs must be reachable from the root entry. These tests fail loudly
+ * if a public symbol is added to a sub-barrel but never surfaced.
+ */
+describe('public export surface', () => {
+    const runtimeExports = [
+        'BggClient',
+        'BGG_API_BASE_URL',
+        'DEFAULT_RETRY_OPTIONS',
+        'BggClientError',
+        'BggApiError',
+        'BggParseError',
+        'BggTimeoutError',
+        'BggRateLimitError',
+    ];
+
+    it.each(runtimeExports)('exports %s from the main entry', (name) => {
+        expect(main).toHaveProperty(name);
+        expect((main as Record<string, unknown>)[name]).toBeDefined();
+    });
+
+    it('exposes both Create and CreateNew on BggClient', () => {
+        expect(typeof main.BggClient.Create).toBe('function');
+        expect(typeof main.BggClient.CreateNew).toBe('function');
+    });
+});
+
+describe('browser entry', () => {
+    it('re-exports every runtime symbol the main entry has', () => {
+        const missing = Object.keys(main).filter((name) => !(name in browser));
+
+        expect(missing).toEqual([]);
+    });
+
+    it('defaults to BggClient', () => {
+        expect(browser.default).toBe(main.BggClient);
+    });
+});
+
+/**
+ * Compile-time surface check: these type-only imports fail the build if the
+ * root barrel stops exporting them. Values are never constructed.
+ */
+describe('type surface', () => {
+    it('exposes option, request and DTO types from the root', () => {
+        const options: main.BggClientOptions = { apiKey: 'KEY', baseUrl: 'https://proxy.example.com' };
+        const retry: main.RetryOptions = { rateLimited: { maxAttempts: 1 } };
+        const thing: main.IThingRequest = { id: 174430, stats: 1 };
+        const collection: main.ICollectionRequest = { username: 'someone', subtype: 'boardgame' };
+        const hot: main.IHotItemsRequest = { type: 'boardgame' };
+        const query: main.QueryOptions = { limit: 10 };
+        const flag: main.ParameterOneOrZero = 1;
+
+        expect([options, retry, thing, collection, hot, query, flag].every(Boolean)).toBe(true);
+    });
+});

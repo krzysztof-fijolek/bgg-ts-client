@@ -4,7 +4,7 @@ import { IFetcher } from "../../fetcher";
 import { IQueryBuilder } from "../../query";
 import { IRequest } from "../../request";
 import { IResponseParser } from "../../responseparser";
-import { BGG_API_BASE_URL } from "../../constants";
+import { normalizeBaseUrl } from "../../constants";
 
 export abstract class BaseBggClient<TRequest extends IRequest, TResponse> {
     readonly resource: string;
@@ -22,7 +22,8 @@ export abstract class BaseBggClient<TRequest extends IRequest, TResponse> {
         dtoParser: IDtoParser<TResponse>
     ) {
         this.endpointName = endpointName;
-        this.resource = `${BGG_API_BASE_URL}/${endpointName}`;
+        // Fetchers normalize their own baseUrl, but a third-party IFetcher may not.
+        this.resource = `${normalizeBaseUrl(fetcher.baseUrl)}/${endpointName}`;
         this.builder = builder;
         this.fetcher = fetcher;
         this.responseParser = responseParser;

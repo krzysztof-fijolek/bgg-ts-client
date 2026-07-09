@@ -7,6 +7,7 @@ import { IRequestPaginator, RequestPaginator } from "../paginator";
 import { GenericQueryBuilder } from "../query";
 import { IFamilyRequest, IForumlistRequest, IThingRequest, IForumRequest, IThreadRequest, IUserRequest, IGuildRequest, IPlaysRequest, ICollectionRequest, ISearchRequest, IHotItemsRequest } from "../request";
 import { IResponseParser, XmlResponseParser } from "../responseparser";
+import { normalizeBaseUrl } from "../constants";
 
 /**
  * @description Expose all clients to interact with Bgg api.
@@ -15,6 +16,11 @@ import { IResponseParser, XmlResponseParser } from "../responseparser";
 export class BggClient {
 
     private static instance: BggClient;
+    /**
+     * Config fingerprint of the singleton, kept static so instances expose only
+     * their resource clients.
+     */
+    private static instanceConfig: string;
 
     readonly thing: Omit<IBggThingClient, "builder" | "fetcher" | "responseParser" | "resource" | "dtoParser" | "paginator">;
     readonly family: Omit<IBggFamilyClient, "builder" | "fetcher" | "responseParser" | "resource" | "dtoParser" | "paginator">;
@@ -28,8 +34,8 @@ export class BggClient {
     readonly search: Omit<IBggSearchClient, "builder" | "fetcher" | "responseParser" | "resource" | "dtoParser">;
     readonly hot: Omit<IBggHotClient, "builder" | "fetcher" | "responseParser" | "resource" | "dtoParser">;
 
-    private constructor(apiKey: string, cookie?: string, retry?: RetryOptions) {
-        const inner = new TextFetcher(apiKey, cookie);
+    private constructor(apiKey: string, cookie?: string, retry?: RetryOptions, baseUrl?: string) {
+        const inner = new TextFetcher(apiKey, cookie, baseUrl);
         const fetcher: IFetcher<string, string> = new RetryingFetcher(
             inner,
             resolveRetryOptions(retry),
@@ -50,16 +56,54 @@ export class BggClient {
         this.hot = new BggHotClient(new GenericQueryBuilder<IHotItemsRequest>(), fetcher, responseParser, new BggHotDtoParser());
     }
 
-    static Create(options: BggClientOptions): BggClient {
+    private static assertValid(options: BggClientOptions): void {
         if (!options || typeof options.apiKey !== 'string' || options.apiKey.trim() === '') {
             throw new Error(
                 'BggClient: apiKey is required. BoardGameGeek requires all XML API requests to be authorized. ' +
                 'Register your application and obtain a token at https://boardgamegeek.com/applications'
             );
         }
+    }
+
+    private static fingerprint(options: BggClientOptions): string {
+        return JSON.stringify({
+            apiKey: options.apiKey,
+            cookie: options.cookie ?? null,
+            baseUrl: normalizeBaseUrl(options.baseUrl),
+            retry: resolveRetryOptions(options.retry),
+        });
+    }
+
+    /**
+     * Returns the process-wide singleton, creating it on first call. Options
+     * supplied to later calls are ignored; a mismatch warns rather than throws
+     * so existing callers keep working. Use CreateNew for independent clients.
+     */
+    static Create(options: BggClientOptions): BggClient {
+        // Validate before anything else: bad options must throw even once a
+        // singleton exists, and fingerprint() would otherwise dereference them.
+        BggClient.assertValid(options);
+        const fingerprint = BggClient.fingerprint(options);
+
         if (!BggClient.instance) {
-            BggClient.instance = new BggClient(options.apiKey, options.cookie, options.retry);
+            BggClient.instance = new BggClient(options.apiKey, options.cookie, options.retry, options.baseUrl);
+            BggClient.instanceConfig = fingerprint;
+        } else if (fingerprint !== BggClient.instanceConfig) {
+            console.warn(
+                'BggClient.Create: a client already exists, so the options passed to this call were ignored. ' +
+                'Use BggClient.CreateNew(options) to build an independent client with its own apiKey, cookie, retry policy or baseUrl.'
+            );
         }
+
         return BggClient.instance;
+    }
+
+    /**
+     * Builds an independent, non-singleton client. Use this to talk to more
+     * than one host (e.g. a proxy and BGG directly) from the same process.
+     */
+    static CreateNew(options: BggClientOptions): BggClient {
+        BggClient.assertValid(options);
+        return new BggClient(options.apiKey, options.cookie, options.retry, options.baseUrl);
     }
 }

@@ -9,17 +9,20 @@ import {
   BggRateLimitError,
   BggTimeoutError,
 } from '../../errors';
+import { normalizeBaseUrl } from '../../constants';
 
 type Bucket = 'queued' | 'rateLimited' | 'serverError' | 'networkError';
 
 export class RetryingFetcher implements IFetcher<string, string> {
   readonly apiKey: string;
+  readonly baseUrl: string;
 
   constructor(
     private readonly inner: IFetcher<string, string>,
     private readonly options: ResolvedRetryOptions,
   ) {
     this.apiKey = (inner as any).apiKey ?? '';
+    this.baseUrl = normalizeBaseUrl(inner.baseUrl);
   }
 
   async doFetch(query: string): Promise<string> {

@@ -1,5 +1,88 @@
 # Changelog
 
+## 0.4.0 — Connectivity & environments
+
+Makes the client usable from a browser and from CDNs, and lets you point it at a
+host of your choosing. No change to the default runtime behavior: omit the new
+options and every request goes to exactly the same URL as in 0.3.
+
+### Breaking changes
+
+#### Deep imports are refused
+
+`package.json` now declares a conditional `exports` map. The package exposes its
+root entry and `./package.json`; nothing else. Paths such as
+`bgg-ts-client/dist/esm/dto/concrete/BggThingDto` now fail with
+`ERR_PACKAGE_PATH_NOT_EXPORTED`.
+
+Nothing is lost: every public symbol is exported from the root. The root barrel
+grew to cover what previously required a deep import — `BggClientOptions`,
+`RetryOptions`, `RetryPolicy`, `DEFAULT_RETRY_OPTIONS`, `QueryOptions`,
+`ProgressResponseDto`, `PaginationRequestDto`, `BGG_API_BASE_URL`, all eleven
+`I*Request` interfaces, and the literal unions they use (`ThingType`,
+`FamilyType`, `ForumlistType`, `HotTypes`, `DomainTypes`, `PlaysType`,
+`PlaysSubtype`, `GuildSortType`, `ParameterOneOrZero`).
+
+```ts
+// 0.3
+import { IThingRequest } from 'bgg-ts-client/dist/esm/request';
+// 0.4
+import { IThingRequest } from 'bgg-ts-client';
+```
+
+#### `BggClient.Create` warns on conflicting options
+
+`Create` has always returned a process-wide singleton and ignored the options of
+every call after the first. It now emits a `console.warn` when those options
+differ from the ones the singleton was built with, instead of silently dropping
+them. Behavior is otherwise unchanged; it still returns the original instance and
+does not throw.
+
+### Added
+
+- **`baseUrl` option.** Overrides the API host for every request. Defaults to
+  `BGG_API_BASE_URL`. Trailing slashes are normalized away.
+
+  ```ts
+  const client = BggClient.CreateNew({ apiKey: 'KEY', baseUrl: 'https://proxy.example.com/bgg' });
+  // GET https://proxy.example.com/bgg/thing?id=174430
+  ```
+
+- **`BggClient.CreateNew(options)`.** Builds an independent, non-singleton client.
+  Use it for multiple hosts or API keys in one process, and to isolate clients
+  between tests. `Create` keeps its singleton semantics.
+
+- **`IFetcher.baseUrl`.** Optional readonly property on the fetcher contract.
+  Custom fetchers may supply it; when absent, clients fall back to
+  `BGG_API_BASE_URL`. Existing implementations continue to compile.
+
+- **Browser entry point.** `src/index.browser.ts` previously exported only
+  `BggClient` as a default export. It now re-exports the full named surface of the
+  main entry, so bundlers resolving the `browser` condition see the same API. The
+  default export is retained.
+
+- **`yarn verify:exports`.** Verifies the built `dist/` against the `exports` map:
+  every condition resolves, `require` and `import` both load, the browser build
+  mirrors the main entry, and no ESM file contains an unresolvable specifier.
+
+### Fixed
+
+- **The package now resolves from Node ESM and from CDNs** (esm.sh, Skypack, Deno).
+  `tsc` emits relative specifiers verbatim, so `dist/esm` shipped directory imports
+  like `from './master'`. Bundlers tolerate those; Node's ESM resolver and CDN
+  transpilers reject them with `ERR_UNSUPPORTED_DIR_IMPORT`, which is why the
+  package could not be loaded from a CDN. A post-build step
+  (`scripts/fix-esm-imports.js`) rewrites them to `./master/index.js`, and each
+  build directory now declares its module type explicitly.
+
+### Documentation
+
+- README rewritten to be self-contained: a "Browser & CORS" section with working
+  Cloudflare Worker and Express proxy examples, an endpoint reference table with
+  return types, the full list of root exports, corrected error semantics
+  (`BggTimeoutError` is thrown when the **queued** bucket exhausts, not the network
+  bucket), and migration notes.
+
 ## 0.3.0 — Reliability release
 
 This release lands the v0.3 reliability work: typed retries, cookie auth, a rebuilt

@@ -7,6 +7,26 @@
   "main": "dist/cjs/index.js",
   "module": "dist/esm/index.js",
   "types": "dist/esm/index.d.ts",
+  "exports": {
+    ".": {
+      "browser": {
+        "types": "./dist/esm/index.d.ts",
+        "import": "./dist/esm/index.browser.js",
+        "require": "./dist/cjs/index.browser.js",
+        "default": "./dist/esm/index.browser.js"
+      },
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      },
+      "default": "./dist/esm/index.js"
+    },
+    "./package.json": "./package.json"
+  },
   "files": [
     "dist"
   ],
@@ -38,8 +58,9 @@
     "build:ts": "rm -r -f dist && mkdir dist && yarn run build:ts:cjs && yarn run build:ts:esm && (sleep 5 && yarn run build:ts:post)",
     "build:ts:cjs": "rm -r -f cjs && tsc -p tsconfig.cjs.json --outdir cjs",
     "build:ts:esm": "rm -r -f esm && tsc -p tsconfig.esm.json --outdir esm",
-    "build:ts:post": "cp -r cjs dist && cp -r esm dist && rm -r -f cjs && rm -r -f esm",
+    "build:ts:post": "cp -r cjs dist && cp -r esm dist && rm -r -f cjs && rm -r -f esm && node scripts/fix-esm-imports.js",
     "test": "jest --verbose",
+    "verify:exports": "node scripts/verify-exports.js",
     "audit:bgg": "ts-node --transpile-only --project tsconfig.scripts.json scripts/audit/index.ts",
     "lint": "echo TODO!",
     "prepare": "yarn run build:ts",

@@ -2,404 +2,513 @@
 
 # bgg-ts-client
 
-A TypeScript client for the official BoardGameGeek XML API v2.
+A fully typed TypeScript client for the official [BoardGameGeek XML API v2](https://boardgamegeek.com/wiki/page/BGG_XML_API2), with automatic retries, structured errors, and first-class browser support.
 
-> **Note:** This project is a fork of [boardgamegeekclient](https://github.com/LearningProcesss/boardgamegeekjsclient) by [learningprocesss](https://github.com/LearningProcesss). It is now developed and maintained independently.
+> This project began as a fork of [boardgamegeekclient](https://github.com/LearningProcesss/boardgamegeekjsclient) by [learningprocesss](https://github.com/LearningProcesss). It is now developed and maintained independently.
 
-## Key features
-
-- :ballot_box_with_check: Support Authorization via BGG tokens
-- :ballot_box_with_check: Fully typed requests and responses
-- :ballot_box_with_check: Easy to use
-- :ballot_box_with_check: Typescript written
-- :ballot_box_with_check: Promisified
-- :ballot_box_with_check: thing, family, forumlist, forum, thread, user, guild, play, collection, search, hot endpoints
-- :ballot_box_with_check: Structured error handling with typed error classes
+- **Typed end to end** — every request parameter and every response field.
+- **All 11 endpoints** — thing, family, forumlist, forum, thread, user, guild, play, collection, search, hot.
+- **Resilient** — automatic retry with backoff for BGG's queueing (202), rate limits (429/503), server errors, and network failures.
+- **Structured errors** — a typed error hierarchy instead of opaque strings.
+- **Runs anywhere** — Node (CJS + ESM), bundlers, and browsers via a proxy.
+- **Survives schema drift** — unknown XML attributes land in `extras` instead of throwing.
 
 ![](/docs/thing.gif)
 
-## Prerequisites
+---
 
-Starting in Fall 2025, BoardGameGeek requires all API clients to use authorization.
-Before using this package, you **must** register your application on BoardGameGeek and obtain an access token.
+## Table of contents
 
-Register and manage your application here: https://boardgamegeek.com/applications
+- [Install](#install)
+- [Prerequisites: an API key](#prerequisites-an-api-key)
+- [Quick start](#quick-start)
+- [Creating a client](#creating-a-client)
+  - [Options](#options)
+  - [`Create` vs `CreateNew`](#create-vs-createnew)
+  - [Custom host (`baseUrl`)](#custom-host-baseurl)
+  - [Cookie auth (private collections)](#cookie-auth-private-collections)
+- [Browser & CORS](#browser--cors)
+- [Endpoints](#endpoints)
+- [Pagination and progress](#pagination-and-progress)
+- [Retry policy](#retry-policy)
+- [Errors](#errors)
+- [Field types and `extras`](#field-types-and-extras)
+- [Importing](#importing)
+- [Migrating](#migrating)
+- [Contributing](#contributing)
+- [License](#license)
 
-## Installation
+---
+
+## Install
 
 ```bash
-npm i bgg-ts-client
-```
-
-```bash
+npm install bgg-ts-client
+# or
 yarn add bgg-ts-client
+# or
+pnpm add bgg-ts-client
 ```
 
-## Breaking changes (migrating from 0.2 → 0.3)
+Requires Node 16 or newer. Ships CommonJS, ESM, and TypeScript declarations.
 
-0.3 is a major internal rewrite. The high-level `BggClient` API (`.query()` /
-`.queryWithProgress()` per endpoint) is unchanged, but imports, DTO type names, and
-several field shapes changed. Full detail with before/after tables is in
-[`CHANGELOG.md`](./CHANGELOG.md). Everything that can break existing code:
+## Prerequisites: an API key
 
-### Imports & exports
+Since Fall 2025, BoardGameGeek requires **every** XML API request to be authorized. Register your application and obtain a token at **https://boardgamegeek.com/applications**.
 
-- **Per-item DTOs are now exported from the package root.** In 0.2 the root only exported
-  `BggClient` and the error classes, so consumers deep-imported types from
-  `bgg-ts-client/dist/esm/dto/concrete/subdto/…`. Those internal folders
-  (`dto/concrete/subdto/` and `dto/concrete/paginated/`) **have been removed** — deep
-  imports into them break. Import from the root instead:
+`BggClient.Create` throws if you omit it.
 
-  ```ts
-  // 0.2
-  import { BggCollectionItemDto } from 'bgg-ts-client/dist/esm/dto/concrete/subdto/BggCollectionItemDto';
-  // 0.3
-  import { BggCollectionItemDto, BggThingDto } from 'bgg-ts-client';
-  ```
+## Quick start
 
-- **Removed standalone types:** `BggArticleDto`, `BggForumlistForumDto`,
-  `BggForumThreadDto` (standalone file), `BggGuildMemberDto` / `BggGuildMemeberDto`,
-  `BggThingMarketlistingsDto`, `BggStatisticsPaginatedDto`, `BggStatisticsRatingDto`,
-  `BggStatisticsRatingRanksDto`, `BggThingVideoPaginatedDto`,
-  `BggThingCommentPaginatedDto`, `BggPollResultDto`, `BggPollResultItemDto`, and the
-  `BggPlaysPlay*` family. Their data now lives inline on the endpoint DTOs listed below.
+```ts
+import { BggClient, BggThingDto } from 'bgg-ts-client';
 
-- **`IDtoParser`** no longer exposes `jsonToDto` or a `parser` field — use the synchronous
-  `parse(parsedXml)`.
+const client = BggClient.Create({ apiKey: process.env.BGG_API_KEY! });
 
-- **Dependencies:** `jackson-js` removed; `fast-xml-parser` bumped `^3.18` → `^4.5`.
+const things: BggThingDto[] = await client.thing.query({
+  id: 174430,
+  stats: 1,
+  type: 'boardgame',
+});
 
-### Type renames
-
-| 0.2 | 0.3 |
-|---|---|
-| `BggCollectionItemStatusDto` | `BggCollectionStatusDto` |
-| `BggCollectionItemStatsDto` | `BggCollectionStatsDto` |
-| `BggPlaysPlayDto` | `BggPlayDto` *(⚠ meaning changed — see below)* |
-| `BggPlaysPlayPlayerDto` | `BggPlayPlayerDto` |
-| `BggForumlistForumDto` | `BggForumDescriptorDto` |
-| `BggThingMarketlistingsDto` | `BggMarketplaceItemDto` |
-| `BggGuildMemeberDto` *(typo)* | nested inside `BggGuildDto` |
-
-### `BggPlayDto` meaning changed
-
-In 0.2, `BggPlayDto` was the **wrapper** returned by `client.play.query()`
-(`username`, `userid`, `total`, `page`, `plays`). In 0.3 that wrapper is the new
-**`BggPlaysDto`**, and `BggPlayDto` is a **single play**. Re-type references that touch
-`.plays` / `.username` as `BggPlaysDto`.
-
-### `BggThingDto` field changes
-
-- `name: string` (single) is **removed** — use `names: BggNameDto[]` (each with
-  `type: 'primary' | 'alternate'`, `sortindex`, `value`). `alternateNames: string[]` is
-  retained and derived from `names`.
-- `statistics` is **flattened**: was `BggStatisticsPaginatedDto` with a nested
-  `.ratings` object (`statistics.ratings.average`, `statistics.ratings.averageweight`,
-  `statistics.ratings.ranks`). Now `statistics: BggThingStatsDto | undefined` with those
-  fields **directly on it** — `statistics.average`, `statistics.averageweight`,
-  `statistics.ranks`. The `.ratings` layer is gone.
-- `marketplacelistings: BggThingMarketlistingsDto[]` **renamed** to
-  `marketplace: BggMarketplaceItemDto[] | undefined`.
-- `videos` was a paginated wrapper (`BggThingVideoPaginatedDto`) → now
-  `videos: BggVideoDto[] | undefined`.
-- `comments: BggThingCommentPaginatedDto` → `comments: BggThingCommentsDto | undefined`
-  (same `{ totalitems, page, items }` shape).
-- `polls` restructured: `BggPollDto[]` is now a **discriminated union on `name`**
-  (`suggested_numplayers` | `suggested_playerage` | `language_dependence`), `totalvotes`
-  is a `number`, and `results` is typed per poll. **`resultItemList` is removed** — read
-  `results` directly.
-- `pollSummary: any` → `pollSummary: BggPollSummaryDto[] | undefined`.
-- Previously-required scalars (`type`, `description`, `yearpublished`, …) are now
-  `| undefined`; guard them under `strictNullChecks`.
-
-### Field type coercions (strings/flags → real types)
-
-BGG's `"0"`/`"1"` flags, `"yes"`/`"no"`, dates, and numeric strings are now parsed into
-`boolean`, `Date`, and `number`. Notable cases:
-
-- **Collection** — `BggCollectionStatusDto` flags (`own`, `prevowned`, `fortrade`, `want`,
-  `wanttoplay`, `wanttobuy`, `wishlist`, `preordered`) `"0"`/`"1"` → `boolean | undefined`;
-  `lastmodified` `string` → `Date | undefined`. New `nameSortindex` field.
-- **Plays** — `BggPlayDto.date` → `Date | undefined`; `incomplete`, `nowinstats` →
-  `boolean | undefined`. `BggPlayPlayerDto`: `new`/`win` → `boolean | undefined`,
-  `rating` → `number | undefined`, `score` → `string | undefined`.
-- **Dates elsewhere** — `BggForumDescriptorDto.lastpostdate`, `BggForumDto.lastpostdate`,
-  `BggForumThreadDto.postdate`/`lastpostdate`, `BggGuildDto.created`,
-  `BggUserDto.lastlogin`, `BggVideoDto.postdate`, `BggMarketplaceItemDto.listdate` →
-  `Date | undefined`. The BGG "never" sentinel (`Thu, 01 Jan 1970 …`) is preserved as
-  `new Date(0)`, not normalized away.
-- `BggLinkDto.inbound: boolean | undefined` is now exposed.
-
-### Errors
-
-New `BggTimeoutError` and `BggRateLimitError` (both extend `BggApiError`) are thrown when
-the `networkError` / `rateLimited` retry buckets exhaust. Existing
-`instanceof BggApiError` checks keep matching — see [Errors](#errors).
-
-## Usage
-
-In Node.js (commonjs) environment
-
-```js
-const { BggClient } = require("bgg-ts-client");
+console.log(things[0].names.find((n) => n.type === 'primary')?.value);
+console.log(things[0].statistics?.averageweight);
 ```
 
-In ES environment
+## Creating a client
 
-```js
-import { BggClient } from 'bgg-ts-client';
-```
-
-Initialize BggClient and get singleton instance
-
-```js
-const client = BggClient.Create({ apiKey: 'YOUR_API_KEY' });
-```
-
-### Cookie auth (private collections)
-
-Some endpoints — most notably `collection` with `showprivate=1` — only return data for the authenticated user. Pass a session cookie alongside your API key:
+### Options
 
 ```ts
 const client = BggClient.Create({
-  apiKey: 'YOUR_API_KEY',
-  cookie: 'bggusername=foo; bggpassword=...; SessionID=...',
+  apiKey: 'YOUR_API_KEY',   // required
+  cookie: 'SessionID=...',  // optional — for private collection data
+  baseUrl: 'https://...',   // optional — override the API host (e.g. a proxy)
+  retry: { /* ... */ },     // optional — see Retry policy
 });
 ```
 
-To obtain the cookie, log in to boardgamegeek.com in a browser, open DevTools → Application/Storage → Cookies → `boardgamegeek.com`, and copy the cookie header value verbatim. Cookies expire — re-issue when needed.
+| Option | Type | Default | Purpose |
+|---|---|---|---|
+| `apiKey` | `string` | — (required) | Sent as `Authorization: Bearer <apiKey>`. |
+| `cookie` | `string` | none | Sent as a `Cookie` header. Needed for private collections. |
+| `baseUrl` | `string` | `https://boardgamegeek.com/xmlapi2` | API host. Point at a proxy for browser use. Trailing slashes are ignored. |
+| `retry` | `RetryOptions` | see [Retry policy](#retry-policy) | Per-bucket retry overrides. Omitted keys keep their defaults. |
 
-> Note: cookie auth is realistically Node-only. Browsers will block cross-origin cookie requests to `boardgamegeek.com` unless you proxy through your own server.
+### `Create` vs `CreateNew`
 
-### Retry policy
-
-The client retries transient failures automatically. Four independent policies handle the kinds of failures BGG returns:
-
-| Bucket | Triggers on | Default `baseDelayMs` | Default `maxDelayMs` | Default `maxAttempts` |
-|---|---|---|---|---|
-| `queued` | HTTP 202 (BGG queueing collection requests) | 2000 | 30000 | 8 |
-| `rateLimited` | HTTP 429 or 503 | 2000 | 30000 | 5 |
-| `serverError` | other HTTP 5xx | 1000 | 10000 | 3 |
-| `networkError` | fetch/connect/timeout | 1000 | 10000 | 3 |
-
-Each retry waits `min(baseDelayMs * 2^(attempt-1), maxDelayMs)` plus jitter. Override any subset; missing keys keep the defaults:
+`BggClient.Create()` returns a **process-wide singleton**. The first call builds it; later calls return that same instance and **ignore the options you pass**. If those options differ from the ones the singleton was built with, the client logs a warning telling you so — it does not throw, and it does not reconfigure itself.
 
 ```ts
-const client = BggClient.Create({
+const a = BggClient.Create({ apiKey: 'KEY' });
+const b = BggClient.Create({ apiKey: 'KEY', baseUrl: 'https://proxy.example.com' });
+// a === b, still pointing at boardgamegeek.com, and a warning was logged.
+```
+
+When you genuinely need more than one configuration in a single process — a proxy and BGG directly, two API keys, isolated clients per test — use **`BggClient.CreateNew()`**. It validates the same options, returns a fresh independent instance every call, and never touches the singleton.
+
+```ts
+const direct  = BggClient.CreateNew({ apiKey: 'KEY' });
+const proxied = BggClient.CreateNew({ apiKey: 'KEY', baseUrl: 'https://proxy.example.com/bgg' });
+// direct !== proxied, and each keeps its own host.
+```
+
+### Custom host (`baseUrl`)
+
+Every request is built as `` `${baseUrl}/${endpoint}?${query}` ``. Override `baseUrl` to route requests through a proxy you control, or to target an alternate host:
+
+```ts
+const client = BggClient.CreateNew({
   apiKey: 'YOUR_API_KEY',
-  retry: {
-    rateLimited: { maxAttempts: 8, maxDelayMs: 60000 },
+  baseUrl: 'https://proxy.example.com/bgg',
+});
+
+await client.thing.query({ id: 174430 });
+// GET https://proxy.example.com/bgg/thing?id=174430
+```
+
+Omitting `baseUrl` reproduces the default URLs exactly. Trailing slashes are stripped, so `https://host/bgg/` and `https://host/bgg` behave identically.
+
+## Browser & CORS
+
+**BoardGameGeek serves no CORS headers.** A browser therefore cannot call the XML API directly — the request is blocked by the browser, not by this library, and no client-side change can fix it. Your API key would also be exposed to anyone who opened DevTools.
+
+The supported pattern is a **thin proxy that you own**: it forwards requests to BGG, attaches your API key server-side, and adds the CORS headers the browser demands. Then point `baseUrl` at it.
+
+```ts
+// In the browser. The apiKey here is a placeholder — the proxy attaches the real one.
+const client = BggClient.CreateNew({
+  apiKey: 'browser',
+  baseUrl: 'https://bgg-proxy.example.workers.dev',
+});
+
+const hot = await client.hot.query({ type: 'boardgame' });
+```
+
+Because the client sends an `Authorization` header, browsers issue a **CORS preflight** (`OPTIONS`) first. Your proxy must answer it, or every request fails before it is even sent.
+
+### Cloudflare Worker proxy
+
+```js
+const BGG = 'https://boardgamegeek.com/xmlapi2';
+const ALLOWED_ORIGIN = 'https://your-app.example.com'; // avoid '*' in production
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Max-Age': '86400',
+};
+
+export default {
+  async fetch(request, env) {
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: corsHeaders });
+    }
+
+    const url = new URL(request.url);
+    const upstream = await fetch(`${BGG}${url.pathname}${url.search}`, {
+      // Attach the real token here; never ship it to the browser.
+      headers: { Authorization: `Bearer ${env.BGG_API_KEY}` },
+    });
+
+    const response = new Response(upstream.body, upstream);
+    for (const [key, value] of Object.entries(corsHeaders)) {
+      response.headers.set(key, value);
+    }
+    return response;
   },
+};
+```
+
+### Express proxy
+
+```js
+import express from 'express';
+
+const BGG = 'https://boardgamegeek.com/xmlapi2';
+const app = express();
+
+app.use('/bgg', async (req, res) => {
+  res.set({
+    'Access-Control-Allow-Origin': 'https://your-app.example.com',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  });
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+
+  const upstream = await fetch(`${BGG}${req.path}${req._parsedUrl.search ?? ''}`, {
+    headers: { Authorization: `Bearer ${process.env.BGG_API_KEY}` },
+  });
+
+  res.status(upstream.status).type('application/xml').send(await upstream.text());
+});
+
+app.listen(3000);
+// Client-side: baseUrl: 'http://localhost:3000/bgg'
+```
+
+Note that **cookie auth is effectively Node-only** for the same reason: browsers will not attach cross-origin cookies for `boardgamegeek.com`. Terminate cookie-authenticated calls at your proxy.
+
+## Endpoints
+
+Call an endpoint through its client property. Every client exposes `query(request)`. The three that accept multiple ids also expose `queryWithProgress(...)` — see [Pagination and progress](#pagination-and-progress).
+
+| Client | Returns | Multi-id | Notes |
+|---|---|---|---|
+| `client.thing` | `BggThingDto[]` | yes (50/req) | Board games, expansions, accessories, RPG items, video games. |
+| `client.family` | `BggFamilyDto[]` | yes (1/req) | Board game and RPG families. |
+| `client.forumlist` | `BggForumlistDto[]` | yes (50/req) | Forums attached to a thing or family. |
+| `client.forum` | `BggForumDto[]` | no | A single forum's thread list. |
+| `client.thread` | `BggThreadDto[]` | no | A single thread's articles. |
+| `client.user` | `BggUserDto[]` | no | Public profile by username. |
+| `client.guild` | `BggGuildDto[]` | no | A single guild, optionally with members. |
+| `client.play` | `BggPlaysDto` | no | Wrapper; plays live on `.plays`. |
+| `client.collection` | `BggCollectionDto` | no | Wrapper; items live on `.items`. |
+| `client.search` | `BggSearchDto` | no | Wrapper; results live on `.items`. |
+| `client.hot` | `BggHotDto[]` | no | The current hotness list. |
+
+### thing
+
+```ts
+const things = await client.thing.query({
+  id: [174430, 35421],
+  type: 'boardgame',
+  stats: 1,
+  videos: 1,
+  comments: 1,
+  marketplace: 1,
+  versions: 1,
+});
+
+const gloomhaven = things[0];
+gloomhaven.names.filter((n) => n.type === 'primary');
+gloomhaven.statistics?.average;        // rating
+gloomhaven.statistics?.averageweight;  // complexity
+gloomhaven.statistics?.ranks;
+```
+
+### family
+
+```ts
+const families = await client.family.query({ id: 8374 });
+```
+
+### forumlist
+
+```ts
+const forumlists = await client.forumlist.query({ id: 227002, type: 'thing' });
+```
+
+### forum
+
+```ts
+const forums = await client.forum.query({ id: 19, page: 3 });
+const threads = forums[0].threads;
+```
+
+### thread
+
+```ts
+const threads = await client.thread.query({
+  id: 1082079,
+  count: 15,
+  minarticledate: '2021-01-03',
 });
 ```
 
-When retries exhaust, the client throws a typed error (see below).
-
-### Errors
-
-All errors are subclasses of `BggClientError` (which carries the endpoint name and the underlying cause). Inspect the cause to disambiguate.
-
-- **`BggClientError`** — wraps everything thrown from a `query()`. `endpoint` + `cause`.
-- **`BggApiError`** — HTTP error from BGG (or its error envelope at HTTP 200). `statusCode` + `url` + `message`.
-- **`BggTimeoutError`** — extends `BggApiError`. Thrown after `networkError` retries exhaust on connect/timeout failures.
-- **`BggRateLimitError`** — extends `BggApiError`. Thrown after `rateLimited` retries exhaust on HTTP 429.
-- **`BggParseError`** — XML or DTO parse failure. `rawData` truncated to 500 chars.
-
-`instanceof BggApiError` matches `BggTimeoutError` and `BggRateLimitError` too, so existing checks keep working.
-
-### Field types
-
-DTO fields use proper TypeScript types where BGG's wire format is unambiguous: dates are `Date` objects (e.g. `play.date`, `collection.status.lastmodified`, `forum.lastpostdate`), boolean-ish XML attributes (`"0"`/`"1"`, `"yes"`/`"no"`) are `boolean`, and numeric attributes are `number`. Missing or malformed values are `undefined` rather than empty strings.
-
-Every DTO also carries an `extras: Record<string, unknown>` field. When BGG adds new XML attributes or elements that the typed schema doesn't yet model, they appear here verbatim — your code can read them without waiting for a client release.
-
-## API
-
-Interact with boardgamegeek entities using the corresponding client object and fire a request with **query** or **queryWithProgress** method.
-
-### Thing
-
-Get boardgame, boardgame expansion, boardgame accessory, videogame, rpgitem, rpgissue information.
-Thing client exposes **query** and **queryWithProgress**.
-
-#### Examples
+### user
 
 ```ts
-const things: BggThingDto[] = await client.thing.query({ id: [174430, 35421],
-                                                         videos: 1,
-                                                         comments: 1,
-                                                         marketplace: 1,
-                                                         stats: 1,
-                                                         type: "boardgame" });
-
-// with progress handler as parameter
-
-await client.thing.queryWithProgress({
-                id: [250621, 257668, 226255, 340790, 279307, 279306, 345121, 271447, 187104, 253618, 271512, 432, 68448, 173346, 346703, 302260, 239472, 172818, 231398, 202408, 267814, 267813, 191189, 267127, 281946, 264647, 2272, 230085, 31260, 247367, 256442, 161970, 6249, 181293],
-                videos: 1,
-                comments: 1,
-                marketplace: 1,
-                stats: 1,
-                type: "boardgame"
-            }, { limit: 10 }, _data => {
-
-            });
-
-// with progress handler registered on the client itself
-
-client.thing.progressHandler = (_data) => { };
-
-await client.thing.queryWithProgress({
-    id: [250621, 257668, 226255, 340790, 279307, 279306, 345121, 271447, 187104, 253618, 271512, 432, 68448, 173346, 346703, 302260, 239472, 172818, 231398, 202408, 267814, 267813, 191189, 267127, 281946, 264647, 2272, 230085, 31260, 247367, 256442, 161970, 6249, 181293],
-    videos: 1,
-    comments: 1,
-    marketplace: 1,
-    stats: 1,
-    type: "boardgame"
-}, { limit: 10 });
+const users = await client.user.query({ name: 'mattiabanned', hot: 1, top: 1 });
 ```
 
-## Family
-
-Get rpg, rpgperiodical, boardgamefamily information.
-Family client exposes **query** and **queryWithProgress**.
-
-### Examples
-
-```js
-const families = await client.family.query({ id: [174430, 35421] });
-```
-
-## Forum List
-
-Get a list of forums
-(in boardgame or family page (of the id), forums tab, left sidebars with all forums).
-ForumList client exposes **query** and **queryWithProgress**.
-
-### Examples
+### guild
 
 ```ts
-const forumlists: BggForumlistDto[] = await client.forumlist.query({ id: [8374,22184,59218,1029,2076], type: ['family']});
+const guilds = await client.guild.query({ id: 1303, members: 1, sort: 'date', page: 1 });
 ```
 
-## Forum
-
-Get a **single** forum.
-
-### Examples
+### play
 
 ```ts
-const forum = await client.forum.query({ id: 19, page: 3 });
+const response = await client.play.query({ username: 'mattiabanned' });
+// wrapper metadata: username, userid, total, page, termsofuse
+for (const play of response.plays) {
+  console.log(play.date, play.players.length);
+}
 ```
 
-## Thread
-
-Get a **single** thread.
-
-### Examples
+### collection
 
 ```ts
-const threads: BggThreadDto[] = await client.thread.query({ id: 2571698, minarticledate: '2021-01-03', count: 15 });
+const response = await client.collection.query({
+  username: 'mattiabanned',
+  stats: 1,
+  own: 1,
+});
+// wrapper metadata: totalitems, pubdate, termsofuse
+for (const item of response.items) {
+  console.log(item.name, item.status.own, item.status.lastmodified);
+}
 ```
 
-## User
+BGG queues large collection requests and answers HTTP 202 until the data is ready; the client retries transparently (the `queued` bucket) until it gets a response.
 
-Get public profile information about a user by username.
-
-### Examples
+### search
 
 ```ts
-const users: BggUserDto[] = await client.user.query({ name: 'mattiabanned', hot: 1, top: 1 });
+const response = await client.search.query({
+  query: 'gloomhaven',
+  type: 'boardgame',
+  exact: 1,
+});
+console.log(response.total, response.items);
 ```
 
-## Guild
-
-Get a **single** guild.
-
-### Examples
+### hot
 
 ```ts
-const guilds: BggGuildDto[] = await client.guild.query({ id: 1000, members: 1, sort: 'date', page: 1 });
+const hot = await client.hot.query({ type: 'boardgame' });
 ```
 
-## Play
+## Pagination and progress
 
-Request plays logged by a particular user or for a particular item.
+`thing`, `family`, and `forumlist` accept an array of ids. When you pass more ids than BGG allows per request, `query()` splits them into pages, fetches them **sequentially** (parallel fan-out reliably trips BGG's rate limiter), and returns the concatenated result. You do not need to do anything.
 
-### Examples
+To observe that progress, use `queryWithProgress()`. It resolves to `void` and reports each page through a handler:
 
 ```ts
-const response: BggPlaysDto = await client.play.query({ username: 'mattiabanned' });
-// wrapper carries BGG metadata: username, userid, total, page, termsofuse
-const plays: BggPlayDto[] = response.plays;
+await client.thing.queryWithProgress(
+  { id: [250621, 257668, 226255 /* … */], stats: 1, type: 'boardgame' },
+  { limit: 10 },                       // ids per request
+  ({ current, total, data }) => {
+    console.log(`page ${current}/${total}`, data.length);
+  },
+);
 ```
 
-## Collection
-
-Request the collection of a particular user.
-
-### Examples
+The handler may also be registered on the client instead of passed per call:
 
 ```ts
-const response: BggCollectionDto = await client.collection.query({ username: 'mattiabanned', excludesubtype: ["boardgameaccessory"] });
-// wrapper carries BGG metadata: totalitems, pubdate, termsofuse
-const items: BggCollectionItemDto[] = response.items;
-// each item's name is a plain string; sortindex is exposed separately as `nameSortindex`
+client.thing.progressHandler = ({ current, total }) => console.log(current, total);
+await client.thing.queryWithProgress({ id: [/* … */] }, { limit: 10 });
 ```
 
-## Search
+## Retry policy
 
-Search BGG for items by name.
+Transient failures are retried automatically. Four independent buckets cover the ways BGG fails:
 
-### Examples
+| Bucket | Triggers on | `baseDelayMs` | `maxDelayMs` | `maxAttempts` |
+|---|---|---|---|---|
+| `queued` | HTTP 202 (BGG is building your collection) | 2000 | 30000 | 8 |
+| `rateLimited` | HTTP 429, HTTP 503 | 2000 | 30000 | 5 |
+| `serverError` | other HTTP 5xx | 1000 | 10000 | 3 |
+| `networkError` | connect / DNS / timeout | 1000 | 10000 | 3 |
+
+Each retry waits `min(baseDelayMs * 2^attempt, maxDelayMs)` plus ±25% jitter. A `Retry-After` header, when larger, wins. Override any subset:
 
 ```ts
-const response: BggSearchDto = await client.search.query({ query: 'gloomhaven', type: 'boardgame', exact: 1 });
-// wrapper carries BGG metadata: total, termsofuse
-const results: BggSearchItemDto[] = response.items;
+const client = BggClient.Create({
+  apiKey: 'YOUR_API_KEY',
+  retry: { rateLimited: { maxAttempts: 8, maxDelayMs: 60_000 } },
+});
 ```
 
-## Hot
+Non-retryable HTTP responses (4xx other than 429) fail immediately. When a bucket exhausts, a typed error is thrown.
 
-Get the current BGG hotness list.
+## Errors
 
-### Examples
+Everything thrown out of `query()` is a **`BggClientError`** carrying the `endpoint` name and a `cause`. Inspect the cause to tell failures apart.
 
-```ts
-const hot: BggHotDto[] = await client.hot.query({ type: 'boardgame' });
-```
+| Class | Extends | Thrown when | Carries |
+|---|---|---|---|
+| `BggClientError` | `Error` | any failure inside `query()` | `endpoint`, `cause` |
+| `BggApiError` | `Error` | HTTP error from BGG | `statusCode`, `url` |
+| `BggRateLimitError` | `BggApiError` | `rateLimited` retries exhausted | `retryAfter` (ms), `attempts` |
+| `BggTimeoutError` | `BggApiError` | `queued` retries exhausted | `attempts` |
+| `BggParseError` | `Error` | XML or DTO parsing failed | `rawData` (≤500 chars) |
 
-## Error Handling
-
-All errors thrown from a `query()` call are wrapped in a `BggClientError`. Inspect `cause` to distinguish HTTP failures from parse failures, and use `instanceof` against the specific subclasses for finer control. See the [Errors](#errors) section above for what each class represents.
+Because the two specific errors extend `BggApiError`, a single `instanceof BggApiError` check still catches them.
 
 ```ts
 import {
-  BggClient,
-  BggClientError,
-  BggApiError,
-  BggTimeoutError,
-  BggRateLimitError,
-  BggParseError,
+  BggClient, BggClientError, BggApiError,
+  BggRateLimitError, BggTimeoutError, BggParseError,
 } from 'bgg-ts-client';
 
-const client = BggClient.Create({ apiKey: 'YOUR_API_KEY' });
-
 try {
-  const things = await client.thing.query({ id: [174430], type: 'boardgame' });
+  await client.thing.query({ id: 174430 });
 } catch (error) {
-  if (error instanceof BggClientError) {
-    console.log(error.endpoint); // e.g. "thing"
+  if (!(error instanceof BggClientError)) throw error;
 
-    if (error.cause instanceof BggRateLimitError) {
-      console.log('Rate-limit retries exhausted; back off further.');
-    } else if (error.cause instanceof BggTimeoutError) {
-      console.log('Network/timeout retries exhausted.');
-    } else if (error.cause instanceof BggApiError) {
-      console.log(error.cause.statusCode, error.cause.url);
-    } else if (error.cause instanceof BggParseError) {
-      console.log(error.cause.rawData); // truncated to 500 chars
-    }
+  console.error(`endpoint: ${error.endpoint}`);
+
+  if (error.cause instanceof BggRateLimitError) {
+    console.error('Rate limited; back off further.', error.cause.retryAfter);
+  } else if (error.cause instanceof BggTimeoutError) {
+    console.error('BGG kept queueing the request.', error.cause.attempts);
+  } else if (error.cause instanceof BggApiError) {
+    console.error(error.cause.statusCode, error.cause.url);
+  } else if (error.cause instanceof BggParseError) {
+    console.error(error.cause.rawData);
   }
 }
 ```
+
+## Field types and `extras`
+
+BGG's XML is stringly typed. This client converts to real TypeScript types wherever the wire format is unambiguous:
+
+- `"0"` / `"1"` and `"yes"` / `"no"` become `boolean`.
+- Date strings become `Date` (`play.date`, `status.lastmodified`, `forum.lastpostdate`, `guild.created`, `user.lastlogin`, …). BGG's "never" sentinel is preserved as `new Date(0)` rather than normalized away.
+- Numeric attributes become `number`.
+- Missing or malformed values become `undefined`, never `""`.
+
+Guard optional scalars under `strictNullChecks`.
+
+Every DTO also carries **`extras: Record<string, unknown>`**. When BGG adds an XML attribute the typed schema does not model yet, it lands there verbatim instead of throwing. You can read new fields immediately, without waiting for a release.
+
+```ts
+const [thing] = await client.thing.query({ id: 174430 });
+const unmodelled = thing.extras['someNewAttribute'];
+```
+
+## Importing
+
+Everything public is exported from the package root. **Deep imports are not supported** — `package.json` declares a strict `exports` map, so paths like `bgg-ts-client/dist/esm/...` are refused by Node. If you need a type, it is at the root:
+
+```ts
+import {
+  // client
+  BggClient,
+  BGG_API_BASE_URL,
+
+  // options
+  BggClientOptions, RetryOptions, RetryPolicy, DEFAULT_RETRY_OPTIONS,
+  QueryOptions, ProgressResponseDto, PaginationRequestDto,
+
+  // requests
+  IThingRequest, IFamilyRequest, IForumlistRequest, IForumRequest, IThreadRequest,
+  IUserRequest, IGuildRequest, IPlaysRequest, ICollectionRequest, ISearchRequest,
+  IHotItemsRequest,
+
+  // request literal unions
+  ThingType, FamilyType, ForumlistType, HotTypes, DomainTypes,
+  PlaysType, PlaysSubtype, GuildSortType, ParameterOneOrZero,
+
+  // errors
+  BggClientError, BggApiError, BggParseError, BggTimeoutError, BggRateLimitError,
+
+  // DTOs
+  BggThingDto, BggFamilyDto, BggForumlistDto, BggForumDto, BggThreadDto,
+  BggUserDto, BggGuildDto, BggPlaysDto, BggCollectionDto, BggSearchDto, BggHotDto,
+  // …and their nested types
+} from 'bgg-ts-client';
+```
+
+CommonJS works the same way:
+
+```js
+const { BggClient } = require('bgg-ts-client');
+```
+
+Bundlers targeting the browser resolve the `browser` condition automatically, which additionally provides a default export:
+
+```js
+import BggClient from 'bgg-ts-client';
+```
+
+## Migrating
+
+### 0.3 → 0.4
+
+- **Deep imports are now refused.** The new `exports` map restricts the package to its root entry (and `./package.json`). Anything previously reached via `bgg-ts-client/dist/...` is now exported from the root — see [Importing](#importing). This also fixes resolution from CDNs such as esm.sh, Skypack and Deno, which could not load the package before.
+- **New:** `baseUrl` option, `BggClient.CreateNew()`, and a browser entry point that exposes the full API surface.
+- Re-calling `BggClient.Create()` with different options now logs a warning. It has always ignored them; now it says so.
+
+### 0.2 → 0.3
+
+0.3 was a large internal rewrite. The high-level API (`.query()` / `.queryWithProgress()`) did not change, but imports, DTO names, and several field shapes did. `CHANGELOG.md` carries the full before/after tables; the headlines:
+
+- Per-item DTOs moved to the package root; the internal `dto/concrete/subdto/` and `dto/concrete/paginated/` folders were removed.
+- `BggPlayDto` now means **a single play**; the wrapper is `BggPlaysDto`.
+- `BggThingDto.name` removed in favour of `names: BggNameDto[]`; `statistics` flattened (`statistics.average`, not `statistics.ratings.average`); `marketplacelistings` renamed to `marketplace`; `polls` became a discriminated union.
+- Renames: `BggCollectionItemStatusDto` → `BggCollectionStatusDto`, `BggCollectionItemStatsDto` → `BggCollectionStatsDto`, `BggForumlistForumDto` → `BggForumDescriptorDto`, `BggThingMarketlistingsDto` → `BggMarketplaceItemDto`.
+- `jackson-js` removed; `fast-xml-parser` bumped to `^4.5`.
+- Strings coerced to `boolean` / `Date` / `number`; previously-required scalars are now optional.
+
+## Contributing
+
+```bash
+yarn install
+yarn test              # unit tests
+yarn build             # dual CJS + ESM build
+yarn verify:exports    # checks the exports map against the built dist
+```
+
+Issues and pull requests are welcome at [github.com/krzysztof-fijolek/bgg-ts-client](https://github.com/krzysztof-fijolek/bgg-ts-client).
+
+## License
+
+MIT

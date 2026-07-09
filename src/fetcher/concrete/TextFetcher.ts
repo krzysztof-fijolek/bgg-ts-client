@@ -1,14 +1,17 @@
 import fetch from 'isomorphic-unfetch';
 import { IFetcher } from '../interface';
 import { RawHttpError } from './RawHttpError';
+import { normalizeBaseUrl } from '../../constants';
 
 export class TextFetcher implements IFetcher<string, string> {
   readonly apiKey: string;
   readonly cookie: string | undefined;
+  readonly baseUrl: string;
 
-  constructor(apiKey: string, cookie?: string) {
+  constructor(apiKey: string, cookie?: string, baseUrl?: string) {
     this.apiKey = apiKey;
     this.cookie = cookie;
+    this.baseUrl = normalizeBaseUrl(baseUrl);
   }
 
   async doFetch(query: string): Promise<string> {
