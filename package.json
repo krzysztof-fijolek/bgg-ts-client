@@ -7,12 +7,18 @@
   "main": "dist/cjs/index.js",
   "module": "dist/esm/index.js",
   "types": "dist/esm/index.d.ts",
+  "sideEffects": false,
   "exports": {
     ".": {
       "browser": {
-        "types": "./dist/esm/index.d.ts",
-        "import": "./dist/esm/index.browser.js",
-        "require": "./dist/cjs/index.browser.js",
+        "import": {
+          "types": "./dist/esm/index.browser.d.ts",
+          "default": "./dist/esm/index.browser.js"
+        },
+        "require": {
+          "types": "./dist/cjs/index.browser.d.ts",
+          "default": "./dist/cjs/index.browser.js"
+        },
         "default": "./dist/esm/index.browser.js"
       },
       "import": {
@@ -53,16 +59,15 @@
     "tabletop"
   ],
   "scripts": {
-    "start": "echo TODO!",
     "build": "yarn run build:ts",
-    "build:ts": "rm -r -f dist && mkdir dist && yarn run build:ts:cjs && yarn run build:ts:esm && (sleep 5 && yarn run build:ts:post)",
-    "build:ts:cjs": "rm -r -f cjs && tsc -p tsconfig.cjs.json --outdir cjs",
-    "build:ts:esm": "rm -r -f esm && tsc -p tsconfig.esm.json --outdir esm",
-    "build:ts:post": "cp -r cjs dist && cp -r esm dist && rm -r -f cjs && rm -r -f esm && node scripts/fix-esm-imports.js",
+    "build:ts": "rm -r -f dist && yarn run build:ts:cjs && yarn run build:ts:esm && yarn run build:ts:post",
+    "build:ts:cjs": "tsc -p tsconfig.cjs.json --outdir dist/cjs",
+    "build:ts:esm": "tsc -p tsconfig.esm.json --outdir dist/esm",
+    "build:ts:post": "node scripts/fix-esm-imports.js && node scripts/verify-exports.js",
     "test": "jest --verbose",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
     "verify:exports": "node scripts/verify-exports.js",
     "audit:bgg": "ts-node --transpile-only --project tsconfig.scripts.json scripts/audit/index.ts",
-    "lint": "echo TODO!",
     "prepare": "yarn run build:ts",
     "tsc:watch": "tsc -w",
     "semantic-release": "semantic-release"

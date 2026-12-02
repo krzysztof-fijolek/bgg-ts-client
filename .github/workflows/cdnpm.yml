@@ -10,25 +10,30 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        node: ['14.x']
+        node: ['20.x']
         os: [ubuntu-latest]
 
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
 
       - name: Use Node ${{ matrix.node }}
-        uses: actions/setup-node@v1
+        uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
 
       - name: Install deps and build (with cache)
         uses: bahmutov/npm-install@v1
 
+      - name: Typecheck
+        run: yarn typecheck
+
       - name: Test
         run: yarn test --ci --coverage --maxWorkers=2
-      
-      - name: Build
+
+      # `yarn build` ends in scripts/verify-exports.js; a bad exports map fails
+      # the release here rather than in a consumer's resolver.
+      - name: Build and verify the published entry points
         run: yarn build
 
       - name: Publish to Npm

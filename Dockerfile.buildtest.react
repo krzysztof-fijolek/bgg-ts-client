@@ -7,9 +7,9 @@ FROM node:16-alpine@sha256:60ef0bed1dc2ec835cfe3c4226d074fdfaba571fd619c280474cc
 ARG VERSION
 RUN echo "received: ${VERSION}"
 WORKDIR /usr/src/boardgamegeekclient-test
-COPY --from=packer /usr/src/boardgamegeekclient-packfase/boardgamegeekclient-v${VERSION}.tgz .
+COPY --from=packer /usr/src/boardgamegeekclient-packfase/bgg-ts-client-v${VERSION}.tgz .
 COPY --from=packer /usr/src/boardgamegeekclient-packfase/buildtest/react/start.sh .
-RUN npm init vite react-test -- --template react && cd react-test && npm install && npm install file:/usr/src/boardgamegeekclient-test/boardgamegeekclient-v${VERSION}.tgz
+RUN npm init vite react-test -- --template react && cd react-test && npm install && npm install file:/usr/src/boardgamegeekclient-test/bgg-ts-client-v${VERSION}.tgz
 COPY --from=packer /usr/src/boardgamegeekclient-packfase/buildtest/react/App.jsx ./react-test/src
 RUN cd react-test && npm run build
 

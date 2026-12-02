@@ -31,8 +31,16 @@ export abstract class BaseBggClient<TRequest extends IRequest, TResponse> {
     }
 
     async query(request: TRequest): Promise<TResponse> {
+        return this.guard(() => this.internalQuery(request));
+    }
+
+    /**
+     * Every public entry point funnels through here so the error contract is
+     * identical across them: anything that escapes is a BggClientError.
+     */
+    protected async guard<T>(run: () => Promise<T>): Promise<T> {
         try {
-            return await this.internalQuery(request);
+            return await run();
         } catch (error) {
             if (error instanceof BggClientError) throw error;
             throw new BggClientError(this.endpointName, error instanceof Error ? error : undefined);

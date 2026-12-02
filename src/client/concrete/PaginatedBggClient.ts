@@ -1,5 +1,4 @@
 import { IDtoParser } from "../../dto";
-import { BggClientError } from "../../errors";
 import { IFetcher } from "../../fetcher";
 import { IRequestPaginator } from "../../paginator";
 import { IQueryBuilder } from "../../query";
@@ -30,7 +29,7 @@ export abstract class PaginatedBggClient<TRequest extends IRequest, TItem>
     }
 
     async query(request: TRequest): Promise<TItem[]> {
-        try {
+        return this.guard(async () => {
             if (Array.isArray(request.id) && request.id.length > this.queryLimit) {
                 const pages = this.paginator.paginate<TRequest>(request, this.queryLimit);
                 const collection: TItem[] = [];
@@ -44,11 +43,8 @@ export abstract class PaginatedBggClient<TRequest extends IRequest, TItem>
                 }
                 return collection;
             }
-            return await this.internalQuery(request);
-        } catch (error) {
-            if (error instanceof BggClientError) throw error;
-            throw new BggClientError(this.endpointName, error instanceof Error ? error : undefined);
-        }
+            return this.internalQuery(request);
+        });
     }
 
     async queryWithProgress(
@@ -56,16 +52,20 @@ export abstract class PaginatedBggClient<TRequest extends IRequest, TItem>
         progressOptions?: QueryOptions,
         progressHandler?: (progress: ProgressResponseDto<TItem[]>) => void
     ): Promise<void> {
-        const pages = this.paginator.paginate<TRequest>(request, progressOptions?.limit);
-        for (const page of pages) {
-            const data = await this.internalQuery(page.request);
-            const progress: ProgressResponseDto<TItem[]> = {
-                current: page.current,
-                total: page.total,
-                data,
-            };
-            progressHandler?.(progress);
-            this.progressHandler?.(progress);
-        }
+        // Wrapped like query(): the README documents a single error contract for
+        // the client, so this path must not leak a bare BggApiError either.
+        return this.guard(async () => {
+            const pages = this.paginator.paginate<TRequest>(request, progressOptions?.limit);
+            for (const page of pages) {
+                const data = await this.internalQuery(page.request);
+                const progress: ProgressResponseDto<TItem[]> = {
+                    current: page.current,
+                    total: page.total,
+                    data,
+                };
+                progressHandler?.(progress);
+                this.progressHandler?.(progress);
+            }
+        });
     }
 }

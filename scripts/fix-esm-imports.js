@@ -78,9 +78,14 @@ const rewrite = (ext) => {
   }
 };
 
-if (!fs.existsSync(esm)) {
-  console.error(`fix-esm-imports: ${esm} does not exist; run the build first.`);
-  process.exit(1);
+// Both directories are checked up front: the script rewrites dist/esm and then
+// stamps a package.json into dist/cjs, so a missing cjs build must fail here
+// rather than as an unhandled ENOENT after half the work is done.
+for (const dir of [esm, cjs]) {
+  if (!fs.existsSync(dir)) {
+    console.error(`fix-esm-imports: ${dir} does not exist; run the build first.`);
+    process.exit(1);
+  }
 }
 
 console.log('fix-esm-imports:');

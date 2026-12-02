@@ -13,7 +13,7 @@ A fully typed TypeScript client for the official [BoardGameGeek XML API v2](http
 - **Runs anywhere** — Node (CJS + ESM), bundlers, and browsers via a proxy.
 - **Survives schema drift** — unknown XML attributes land in `extras` instead of throwing.
 
-![](/docs/thing.gif)
+![](docs/thing.gif)
 
 ---
 
@@ -128,6 +128,8 @@ await client.thing.query({ id: 174430 });
 ```
 
 Omitting `baseUrl` reproduces the default URLs exactly. Trailing slashes are stripped, so `https://host/bgg/` and `https://host/bgg` behave identically.
+
+`baseUrl` must be an absolute `http`/`https` URL, and is validated when the client is built rather than on the first request — a missing scheme (`localhost:3000/bgg`) throws immediately instead of failing several seconds later inside the `networkError` retry bucket.
 
 ## Browser & CORS
 
@@ -379,11 +381,13 @@ Non-retryable HTTP responses (4xx other than 429) fail immediately. When a bucke
 
 ## Errors
 
-Everything thrown out of `query()` is a **`BggClientError`** carrying the `endpoint` name and a `cause`. Inspect the cause to tell failures apart.
+Everything thrown out of `query()` **and `queryWithProgress()`** is a **`BggClientError`** carrying the `endpoint` name and a `cause`. Inspect the cause to tell failures apart.
+
+The five classes are siblings, not a chain: `BggClientError` is the envelope, and the specific error is always on `.cause`. Do not test the thrown value with `instanceof BggApiError` — test `error.cause`.
 
 | Class | Extends | Thrown when | Carries |
 |---|---|---|---|
-| `BggClientError` | `Error` | any failure inside `query()` | `endpoint`, `cause` |
+| `BggClientError` | `Error` | any failure inside `query()` / `queryWithProgress()` | `endpoint`, `cause` |
 | `BggApiError` | `Error` | HTTP error from BGG | `statusCode`, `url` |
 | `BggRateLimitError` | `BggApiError` | `rateLimited` retries exhausted | `retryAfter` (ms), `attempts` |
 | `BggTimeoutError` | `BggApiError` | `queued` retries exhausted | `attempts` |
@@ -438,27 +442,34 @@ const unmodelled = thing.extras['someNewAttribute'];
 
 Everything public is exported from the package root. **Deep imports are not supported** — `package.json` declares a strict `exports` map, so paths like `bgg-ts-client/dist/esm/...` are refused by Node. If you need a type, it is at the root:
 
+Only five names exist at runtime — `BggClient`, `BGG_API_BASE_URL`, `DEFAULT_RETRY_OPTIONS` and the error classes. Everything else is a type, so import it with `import type`. That matters under `verbatimModuleSyntax`, where the compiler does not elide a plain `import` and the ESM entry has no such export to give it.
+
 ```ts
+// Values.
 import {
-  // client
   BggClient,
   BGG_API_BASE_URL,
+  DEFAULT_RETRY_OPTIONS,
+  BggClientError, BggApiError, BggParseError, BggTimeoutError, BggRateLimitError,
+} from 'bgg-ts-client';
 
+// Types.
+import type {
   // options
-  BggClientOptions, RetryOptions, RetryPolicy, DEFAULT_RETRY_OPTIONS,
+  BggClientOptions, RetryOptions, RetryPolicy, ResolvedRetryOptions,
   QueryOptions, ProgressResponseDto, PaginationRequestDto,
 
+  // transport contract
+  IFetcher,
+
   // requests
-  IThingRequest, IFamilyRequest, IForumlistRequest, IForumRequest, IThreadRequest,
-  IUserRequest, IGuildRequest, IPlaysRequest, ICollectionRequest, ISearchRequest,
-  IHotItemsRequest,
+  IRequest, IThingRequest, IFamilyRequest, IForumlistRequest, IForumRequest,
+  IThreadRequest, IUserRequest, IGuildRequest, IPlaysRequest, ICollectionRequest,
+  ISearchRequest, IHotItemsRequest,
 
   // request literal unions
   ThingType, FamilyType, ForumlistType, HotTypes, DomainTypes,
-  PlaysType, PlaysSubtype, GuildSortType, ParameterOneOrZero,
-
-  // errors
-  BggClientError, BggApiError, BggParseError, BggTimeoutError, BggRateLimitError,
+  PlaysType, PlaysSubtype, GuildSortType, ParameterOneOrZero, Range,
 
   // DTOs
   BggThingDto, BggFamilyDto, BggForumlistDto, BggForumDto, BggThreadDto,
@@ -473,7 +484,7 @@ CommonJS works the same way:
 const { BggClient } = require('bgg-ts-client');
 ```
 
-Bundlers targeting the browser resolve the `browser` condition automatically, which additionally provides a default export:
+`BggClient` is also the default export, under every resolution condition — Node ESM, CommonJS and the `browser` condition alike:
 
 ```js
 import BggClient from 'bgg-ts-client';
@@ -484,7 +495,10 @@ import BggClient from 'bgg-ts-client';
 ### 0.3 → 0.4
 
 - **Deep imports are now refused.** The new `exports` map restricts the package to its root entry (and `./package.json`). Anything previously reached via `bgg-ts-client/dist/...` is now exported from the root — see [Importing](#importing). This also fixes resolution from CDNs such as esm.sh, Skypack and Deno, which could not load the package before.
-- **New:** `baseUrl` option, `BggClient.CreateNew()`, and a browser entry point that exposes the full API surface.
+- **Types are re-exported as types.** Only `BggClient`, `BGG_API_BASE_URL`, `DEFAULT_RETRY_OPTIONS` and the error classes exist at runtime. Import the rest with `import type`, or `verbatimModuleSyntax` will emit a live import for a name the ESM entry does not have.
+- **`queryWithProgress()` now wraps its failures in `BggClientError`**, matching `query()`. It previously leaked the underlying `BggApiError`, which the documented handler rethrew.
+- **An invalid `baseUrl` throws at construction** instead of failing on the first request.
+- **New:** `baseUrl` option, `BggClient.CreateNew()`, a browser entry point that exposes the full API surface, a default export under every condition, and `IFetcher` exported from the root.
 - Re-calling `BggClient.Create()` with different options now logs a warning. It has always ignored them; now it says so.
 
 ### 0.2 → 0.3
@@ -502,9 +516,10 @@ import BggClient from 'bgg-ts-client';
 
 ```bash
 yarn install
+yarn typecheck         # tsc --noEmit over src
 yarn test              # unit tests
-yarn build             # dual CJS + ESM build
-yarn verify:exports    # checks the exports map against the built dist
+yarn build             # dual CJS + ESM build; ends by verifying the exports map
+yarn verify:exports    # the same check on its own, against an existing dist
 ```
 
 Issues and pull requests are welcome at [github.com/krzysztof-fijolek/bgg-ts-client](https://github.com/krzysztof-fijolek/bgg-ts-client).

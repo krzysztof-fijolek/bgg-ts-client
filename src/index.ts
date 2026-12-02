@@ -1,7 +1,17 @@
 // Public API. Everything a consumer needs is reachable from this entry point;
 // the `exports` map in package.json deliberately forbids deep imports into dist.
+//
+// Types are re-exported with `export type` on purpose: they have no runtime
+// representation, so a consumer compiling with `verbatimModuleSyntax` (or any
+// bundler that does not elide type imports) would otherwise emit a live import
+// for a name that does not exist in dist/esm/index.js.
 
 export { BggClient } from "./master";
+
+// Default export, so `import BggClient from 'bgg-ts-client'` resolves the same
+// way under every condition. The browser entry used to be the only one that
+// offered it, which broke as soon as the same source was built for Node ESM.
+export { BggClient as default } from "./master";
 
 export { BGG_API_BASE_URL } from "./constants";
 
@@ -14,15 +24,19 @@ export {
 } from "./errors";
 
 // Options accepted by BggClient.Create / BggClient.CreateNew.
-export { BggClientOptions } from "./client/dto/BggClientOptions";
-export { QueryOptions, PaginationRequestDto, ProgressResponseDto } from "./client/dto";
+export type { BggClientOptions } from "./client/dto/BggClientOptions";
+export type { QueryOptions, PaginationRequestDto, ProgressResponseDto } from "./client/dto";
 
 // Retry policy configuration.
 export { DEFAULT_RETRY_OPTIONS } from "./fetcher";
 export type { RetryOptions, RetryPolicy, ResolvedRetryOptions } from "./fetcher";
 
+// Transport contract. Exported so the `baseUrl` extension point documented in
+// the changelog is actually reachable now that deep imports are refused.
+export type { IFetcher } from "./fetcher";
+
 // Request shapes, one per endpoint.
-export {
+export type {
   IRequest,
   IThingRequest,
   IFamilyRequest,
@@ -38,7 +52,7 @@ export {
 } from "./request";
 
 // Literal unions used by the request shapes above.
-export {
+export type {
   ThingType,
   FamilyType,
   ForumlistType,
@@ -51,7 +65,7 @@ export {
   Range,
 } from "./bgg-database-types";
 
-export {
+export type {
   BggThingDto,
   BggNameDto,
   BggLinkDto,

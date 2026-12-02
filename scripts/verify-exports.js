@@ -10,14 +10,15 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const { pathToFileURL } = require('url');
 
 const root = path.join(__dirname, '..');
 const pkg = require(path.join(root, 'package.json'));
 
 const failures = [];
-const check = (label, fn) => {
+const check = async (label, fn) => {
   try {
-    fn();
+    await fn();
     console.log(`  ok    ${label}`);
   } catch (err) {
     failures.push(`${label}: ${err.message}`);
@@ -31,35 +32,63 @@ const leaves = (node, trail = []) => {
   return Object.entries(node).flatMap(([key, value]) => leaves(value, [...trail, key]));
 };
 
+const root_ = pkg.exports['.'];
+const cjsEntry = root_.require.default;
+const esmEntry = root_.import.default;
+const browserCjsEntry = root_.browser.require.default;
+const browserEsmEntry = root_.browser.import.default;
+
+const main = async () => {
+
 console.log('exports map targets:');
 for (const [condition, target] of leaves(pkg.exports)) {
-  check(`${condition} -> ${target}`, () => {
+  await check(`${condition} -> ${target}`, () => {
     assert.ok(fs.existsSync(path.join(root, target)), `missing file ${target}`);
   });
 }
 
-const root_ = pkg.exports['.'];
-const cjsEntry = root_.require.default;
-const esmEntry = root_.import.default;
-const browserCjsEntry = root_.browser.require;
-
 console.log('\nresolution:');
 
-check('require entry exposes BggClient with both factories', () => {
+await check('require entry exposes BggClient with both factories', () => {
   const mod = require(path.join(root, cjsEntry));
   assert.strictEqual(typeof mod.BggClient, 'function', 'BggClient is not a constructor');
   assert.strictEqual(typeof mod.BggClient.Create, 'function', 'Create missing');
   assert.strictEqual(typeof mod.BggClient.CreateNew, 'function', 'CreateNew missing');
 });
 
-check('require entry exposes the error hierarchy', () => {
+await check('require entry exposes the error hierarchy', () => {
   const mod = require(path.join(root, cjsEntry));
   for (const name of ['BggClientError', 'BggApiError', 'BggParseError', 'BggTimeoutError', 'BggRateLimitError']) {
     assert.strictEqual(typeof mod[name], 'function', `${name} missing`);
   }
 });
 
-check('browser entry mirrors the main entry and keeps its default export', () => {
+/**
+ * The ESM entry must actually link, not merely exist. Checking only for the file
+ * and its specifier shape misses the failure this release exists to prevent: a
+ * named import from a CJS dependency that cjs-module-lexer cannot detect throws
+ * `does not provide an export named 'X'` at link time and nowhere earlier.
+ */
+await check('ESM entry links and exposes BggClient', async () => {
+  const mod = await import(pathToFileURL(path.join(root, esmEntry)).href);
+  assert.strictEqual(typeof mod.BggClient, 'function', 'BggClient missing from the ESM entry');
+  assert.strictEqual(typeof mod.BggClient.CreateNew, 'function', 'CreateNew missing');
+});
+
+await check('ESM browser entry links and exposes a default', async () => {
+  const mod = await import(pathToFileURL(path.join(root, browserEsmEntry)).href);
+  assert.ok(mod.default, 'browser ESM entry has no default export');
+  assert.strictEqual(mod.default, mod.BggClient, 'default export is not BggClient');
+});
+
+await check('main entry carries the default export under every condition', async () => {
+  const mainCjs = require(path.join(root, cjsEntry));
+  const mainEsm = await import(pathToFileURL(path.join(root, esmEntry)).href);
+  assert.ok(mainCjs.default, 'CJS main entry has no default export');
+  assert.ok(mainEsm.default, 'ESM main entry has no default export');
+});
+
+await check('browser entry mirrors the main entry and keeps its default export', () => {
   const browserCjs = require(path.join(root, browserCjsEntry));
   const mainCjs = require(path.join(root, cjsEntry));
   const missing = Object.keys(mainCjs).filter((key) => !(key in browserCjs));
@@ -67,20 +96,31 @@ check('browser entry mirrors the main entry and keeps its default export', () =>
   assert.ok(browserCjs.default, 'browser entry has no default export');
 });
 
-check('each condition ships matching types', () => {
-  for (const types of [root_.import.types, root_.require.types]) {
+/**
+ * Every `types` leaf, not just import/require — the browser condition shipped
+ * the main entry's declarations, which do not describe its default export.
+ */
+await check('each condition ships types that match the file they describe', () => {
+  for (const [condition, types] of leaves(pkg.exports).filter(([c]) => c.endsWith('types'))) {
     assert.ok(types.endsWith('.d.ts'), `${types} is not a .d.ts`);
     const declared = fs.readFileSync(path.join(root, types), 'utf-8');
-    assert.ok(/BggClientOptions/.test(declared), `BggClientOptions absent from ${types}`);
+    assert.ok(/BggClientOptions|export \* from/.test(declared), `BggClientOptions absent from ${types}`);
+
+    // A `types` leaf must describe its sibling `default`, not some other entry.
+    const sibling = leaves(pkg.exports).find(([c]) => c === condition.replace(/types$/, 'default'));
+    if (sibling) {
+      const expected = sibling[1].replace(/\.js$/, '.d.ts');
+      assert.strictEqual(types, expected, `${condition} should be ${expected}`);
+    }
   }
 });
 
-check('deep imports are refused by the strict map', () => {
+await check('deep imports are refused by the strict map', () => {
   const subpaths = Object.keys(pkg.exports);
   assert.deepStrictEqual(subpaths, ['.', './package.json'], `unexpected subpaths: ${subpaths.join(', ')}`);
 });
 
-check('build directories declare their module type', () => {
+await check('build directories declare their module type', () => {
   const esmType = require(path.join(root, 'dist/esm/package.json')).type;
   const cjsType = require(path.join(root, 'dist/cjs/package.json')).type;
   assert.strictEqual(esmType, 'module');
@@ -93,7 +133,7 @@ check('build directories declare their module type', () => {
  * these after compilation; if that step regresses, catch it here rather than in
  * a consumer's browser.
  */
-check('no ESM file imports a directory or extensionless path', () => {
+await check('no ESM file imports a directory or extensionless path', () => {
   const offenders = [];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -117,3 +157,10 @@ if (failures.length) {
   process.exit(1);
 }
 console.log('All export checks passed.');
+
+};
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

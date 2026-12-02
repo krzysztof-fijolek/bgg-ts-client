@@ -27,6 +27,14 @@ describe('public export surface', () => {
         expect(typeof main.BggClient.Create).toBe('function');
         expect(typeof main.BggClient.CreateNew).toBe('function');
     });
+
+    /**
+     * The default export used to exist only on the browser entry, so the same
+     * source built for Node ESM failed to link. It is condition-independent now.
+     */
+    it('carries a default export equal to BggClient', () => {
+        expect(main.default).toBe(main.BggClient);
+    });
 });
 
 describe('browser entry', () => {
@@ -56,5 +64,18 @@ describe('type surface', () => {
         const flag: main.ParameterOneOrZero = 1;
 
         expect([options, retry, thing, collection, hot, query, flag].every(Boolean)).toBe(true);
+    });
+
+    /**
+     * The changelog advertises IFetcher.baseUrl as a public extension point, so
+     * the contract has to be reachable now that deep imports are refused.
+     */
+    it('exposes the IFetcher contract from the root', () => {
+        const fetcher: main.IFetcher<string, string> = {
+            baseUrl: 'https://proxy.example.com/bgg',
+            doFetch: () => Promise.resolve('<items/>'),
+        };
+
+        expect(fetcher.baseUrl).toBe('https://proxy.example.com/bgg');
     });
 });

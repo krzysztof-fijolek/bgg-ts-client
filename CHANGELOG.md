@@ -15,13 +15,21 @@ root entry and `./package.json`; nothing else. Paths such as
 `bgg-ts-client/dist/esm/dto/concrete/BggThingDto` now fail with
 `ERR_PACKAGE_PATH_NOT_EXPORTED`.
 
-Nothing is lost: every public symbol is exported from the root. The root barrel
-grew to cover what previously required a deep import — `BggClientOptions`,
-`RetryOptions`, `RetryPolicy`, `DEFAULT_RETRY_OPTIONS`, `QueryOptions`,
-`ProgressResponseDto`, `PaginationRequestDto`, `BGG_API_BASE_URL`, all eleven
-`I*Request` interfaces, and the literal unions they use (`ThingType`,
-`FamilyType`, `ForumlistType`, `HotTypes`, `DomainTypes`, `PlaysType`,
-`PlaysSubtype`, `GuildSortType`, `ParameterOneOrZero`).
+The documented API is exported from the root. The root barrel grew to cover what
+previously required a deep import — `BggClientOptions`, `RetryOptions`,
+`RetryPolicy`, `ResolvedRetryOptions`, `DEFAULT_RETRY_OPTIONS`, `QueryOptions`,
+`ProgressResponseDto`, `PaginationRequestDto`, `BGG_API_BASE_URL`, `IFetcher`,
+`IRequest` plus all eleven `I*Request` interfaces, and the literal unions they
+use (`ThingType`, `FamilyType`, `ForumlistType`, `HotTypes`, `DomainTypes`,
+`PlaysType`, `PlaysSubtype`, `GuildSortType`, `ParameterOneOrZero`, `Range`).
+
+What is genuinely gone is the implementation: `TextFetcher`, `RetryingFetcher`,
+`XmlResponseParser`, `GenericQueryBuilder`, `RequestPaginator`, the concrete
+`Bgg*Client` classes and the DTO parsers were reachable through `dist/` in 0.3
+and are not exported. They were never part of the documented surface, and
+`BggClient`'s constructor is private, so there was no supported way to supply
+them. `IFetcher` is exported because the `baseUrl` extension point below refers
+to it.
 
 ```ts
 // 0.3
@@ -38,10 +46,25 @@ differ from the ones the singleton was built with, instead of silently dropping
 them. Behavior is otherwise unchanged; it still returns the original instance and
 does not throw.
 
+#### `queryWithProgress` throws `BggClientError`
+
+`query()` has always converted any failure into a `BggClientError` carrying the
+original on `.cause`. `queryWithProgress()` did not, so it threw the underlying
+`BggApiError` / `BggParseError` directly. Both paths now share one contract. Code
+that caught a bare `BggApiError` from `queryWithProgress` must read `.cause`:
+
+```ts
+// 0.3
+catch (e) { if (e instanceof BggApiError) console.error(e.statusCode); }
+// 0.4
+catch (e) { if (e instanceof BggClientError && e.cause instanceof BggApiError) console.error(e.cause.statusCode); }
+```
+
 ### Added
 
 - **`baseUrl` option.** Overrides the API host for every request. Defaults to
-  `BGG_API_BASE_URL`. Trailing slashes are normalized away.
+  `BGG_API_BASE_URL`. Trailing slashes are normalized away. Must be an absolute
+  `http`/`https` URL; anything else throws when the client is constructed.
 
   ```ts
   const client = BggClient.CreateNew({ apiKey: 'KEY', baseUrl: 'https://proxy.example.com/bgg' });
@@ -61,9 +84,21 @@ does not throw.
   main entry, so bundlers resolving the `browser` condition see the same API. The
   default export is retained.
 
+- **Default export on every condition.** `export { BggClient as default }` now
+  lives in the main entry, not only the browser one, so
+  `import BggClient from 'bgg-ts-client'` resolves identically under Node ESM,
+  CommonJS and bundlers.
+
+- **`IFetcher` exported from the root**, so the `baseUrl` extension point above is
+  reachable now that deep imports are refused.
+
 - **`yarn verify:exports`.** Verifies the built `dist/` against the `exports` map:
-  every condition resolves, `require` and `import` both load, the browser build
-  mirrors the main entry, and no ESM file contains an unresolvable specifier.
+  every condition resolves, the CJS and ESM entries are both actually loaded,
+  every `types` leaf matches the file it describes, the browser build mirrors the
+  main entry, and no ESM file contains an unresolvable specifier. It runs as the
+  last step of `yarn build`, so CI cannot publish a broken map.
+
+- **`yarn typecheck`.** `tsc --noEmit` over `src`, wired into both workflows.
 
 ### Fixed
 
@@ -74,6 +109,38 @@ does not throw.
   package could not be loaded from a CDN. A post-build step
   (`scripts/fix-esm-imports.js`) rewrites them to `./master/index.js`, and each
   build directory now declares its module type explicitly.
+
+- **Types are re-exported with `export type`.** Only `BggClient`,
+  `BGG_API_BASE_URL`, `DEFAULT_RETRY_OPTIONS` and the five error classes exist at
+  runtime; the rest of the root barrel is type-only. Re-exporting them with value
+  syntax compiled fine here but left consumers on `verbatimModuleSyntax` emitting
+  a live import for a name `dist/esm/index.js` does not have
+  (`SyntaxError: does not provide an export named 'ThingType'`).
+
+- **The `browser` condition ships its own declarations.** It pointed at
+  `dist/esm/index.d.ts`, which does not declare the default export the browser
+  entry provides, so the documented `import BggClient from 'bgg-ts-client'` failed
+  to typecheck without `esModuleInterop` — and silently mis-typechecked with it.
+
+- **`queryWithProgress()` wraps failures in `BggClientError`.** It bypassed the
+  wrapper `query()` has always used, so it leaked a bare `BggApiError` that the
+  handler documented in the README rethrew as unhandled.
+
+- **An invalid `baseUrl` fails fast.** `normalizeBaseUrl` rejects anything that is
+  not an absolute `http`/`https` URL. A missing scheme previously constructed a
+  working client whose every request failed inside the `networkError` retry
+  bucket — roughly seven seconds of backoff ending in an error that never
+  mentioned `baseUrl`.
+
+- **Deterministic build.** `build:ts` compiled into temporary `cjs/`/`esm/`
+  directories, copied them into `dist/`, and slept five seconds to let the copy
+  settle; a verification run immediately after a completed build could still see
+  an empty `dist/`. `tsc` now writes straight to `dist/cjs` and `dist/esm`, and
+  the sleep is gone.
+
+- **`scripts/fix-esm-imports.js` checks both build directories** before writing.
+  It guarded only `dist/esm`, then stamped `dist/cjs/package.json` unguarded,
+  failing with an unhandled `ENOENT` halfway through a partial build.
 
 ### Documentation
 
