@@ -3,7 +3,7 @@ import { BggClientError } from '../../../src/errors';
 import { mockFetch, rejectionOf } from '../utils/fetchMock';
 
 const make = (fetch = mockFetch()) =>
-    BggClient.Create({ fetch, apiKey: 'k', timeoutMs: 0, retry: { networkError: { maxAttempts: 0 } } });
+    BggClient.Create({ fetch, apiKey: 'k', timeoutMs: 0, throttle: false, retry: { networkError: { maxAttempts: 0 } } });
 
 describe('plays endpoint name', () => {
     it('client.play is the very same object as client.plays', () => {

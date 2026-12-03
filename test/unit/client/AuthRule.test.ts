@@ -6,7 +6,7 @@ import { mockFetch, rejectionOf, sentHeaderNames, sentHeaders } from '../utils/f
 
 /** Builds a client with no timeout and no network retries. */
 const build = (options: BggClientOptions) =>
-    BggClient.Create({ timeoutMs: 0, retry: { networkError: { maxAttempts: 0 } }, ...options });
+    BggClient.Create({ timeoutMs: 0, throttle: false, retry: { networkError: { maxAttempts: 0 } }, ...options });
 
 describe('isBggHost', () => {
     it.each([

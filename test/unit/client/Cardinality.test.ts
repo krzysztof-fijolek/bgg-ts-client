@@ -21,7 +21,7 @@ const fixture = (name: string) =>
     fs.readFileSync(path.join(__dirname, '..', '__fixtures__', name), 'utf-8');
 const notFound = (endpoint: string) => fixture(path.join('notfound', `${endpoint}.xml`));
 
-const make = (fetch: any) => BggClient.Create({ fetch, apiKey: 'k', timeoutMs: 0 });
+const make = (fetch: any) => BggClient.Create({ fetch, apiKey: 'k', timeoutMs: 0, throttle: false });
 const answering = (body: string, status = 200) => mockFetch(() => Promise.resolve(response({ status, body })));
 
 const xml = (inner: string) => `<?xml version="1.0" encoding="utf-8"?>${inner}`;

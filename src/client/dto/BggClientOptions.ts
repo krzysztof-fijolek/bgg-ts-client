@@ -1,5 +1,5 @@
 import type { ParseOptions } from '../../responseparser';
-import type { RetryOptions, FetchLike } from '../../fetcher';
+import type { RetryOptions, FetchLike, Limiter, ThrottleOptions } from '../../fetcher';
 
 export interface BggClientOptions {
   /**
@@ -30,6 +30,12 @@ export interface BggClientOptions {
   timeoutMs?: number;
   /** Client-wide cancellation. Once it aborts, every later call rejects with kind 'aborted'. */
   signal?: AbortSignal;
+  /**
+   * Omitted: the shared process-wide default limiter for this baseUrl (500 ms).
+   * A Limiter is used as given; it can be shared across clients.
+   * `{ minIntervalMs }` creates a private limiter for this client. `false` disables throttling.
+   */
+  throttle?: ThrottleOptions | Limiter | false;
   /** Response parsing options. */
   parse?: ParseOptions;
 }

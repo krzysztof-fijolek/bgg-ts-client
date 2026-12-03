@@ -21,7 +21,7 @@ const URL_ = 'https://boardgamegeek.com/xmlapi2/hot?type=boardgame';
 const hot = { type: 'boardgame' as const };
 
 const build = (options: BggClientOptions) =>
-    BggClient.Create({ apiKey: 'k', timeoutMs: 0, ...options });
+    BggClient.Create({ apiKey: 'k', timeoutMs: 0, throttle: false, ...options });
 
 /** A fetch that answers the n-th call with `responses[n]` (the last one repeats). */
 function sequence(...responses: FetchResponseLike[]) {

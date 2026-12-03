@@ -4,7 +4,9 @@ import type { EndpointContext } from "../client/concrete/BaseBggClient";
 import { BggClientOptions } from "../client/dto/BggClientOptions";
 import { BggFamilyDtoParser, BggThingDtoParser, BggForumlistDtoParser, BggForumDtoParser, BggThreadDtoParser, BggUserDtoParser, BggGuildDtoParser, BggPlayDtoParser, BggCollectionDtoParser, BggSearchDtoParser, BggHotDtoParser } from "../dto";
 import type { BggThingDto, BggFamilyDto, BggForumlistDto, BggForumDto, BggThreadDto, BggUserDto, BggGuildDto, BggPlaysDto, BggCollectionDto, BggSearchDto, BggHotDto } from "../dto";
-import { IFetcher, TextFetcher, RetryingFetcher, resolveRetryOptions } from "../fetcher";
+import { IFetcher, TextFetcher, RetryingFetcher, ThrottlingFetcher, IntervalLimiter, resolveRetryOptions } from "../fetcher";
+import type { Limiter } from "../fetcher";
+import { getDefaultLimiter } from "../fetcher/defaultLimiters";
 import { IRequestPaginator, RequestPaginator } from "../paginator";
 import { GenericQueryBuilder } from "../query";
 import { IFamilyRequest, IForumlistRequest, IThingRequest, IForumRequest, IThreadRequest, IUserRequest, IGuildRequest, IPlaysRequest, ICollectionRequest, ISearchRequest, IHotRequest } from "../request";
@@ -47,10 +49,14 @@ export class BggClient {
             timeoutMs: options.timeoutMs,
             signal: options.signal,
         });
+        const limiter = BggClient.resolveLimiter(options.throttle, baseUrl);
+        const throttled: IFetcher<string, string> = limiter
+            ? new ThrottlingFetcher(inner, limiter, { signal: options.signal })
+            : inner;
         const fetcher: IFetcher<string, string> = new RetryingFetcher(
-            inner,
+            throttled,
             resolveRetryOptions(options.retry),
-            { signal: options.signal },
+            { signal: options.signal, limiter },
         );
         const responseParser: IResponseParser<string, any> = new XmlResponseParser(options.parse);
         const paginator: IRequestPaginator = new RequestPaginator();
@@ -69,6 +75,18 @@ export class BggClient {
         this.collection = new BggCollectionClient(new GenericQueryBuilder<ICollectionRequest>(), fetcher, responseParser, new BggCollectionDtoParser(), context);
         this.search = new BggSearchClient(new GenericQueryBuilder<ISearchRequest>(), fetcher, responseParser, new BggSearchDtoParser(), context);
         this.hot = new BggHotClient(new GenericQueryBuilder<IHotRequest>(), fetcher, responseParser, new BggHotDtoParser(), context);
+    }
+
+    /**
+     * Omitted: the default limiter shared by every client of this baseUrl.
+     * A Limiter is used as given; `{ minIntervalMs }` is private to this
+     * client; `false` turns throttling off.
+     */
+    private static resolveLimiter(throttle: BggClientOptions['throttle'], baseUrl: string): Limiter | undefined {
+        if (throttle === false) return undefined;
+        if (throttle === undefined) return getDefaultLimiter(baseUrl);
+        if (isLimiter(throttle)) return throttle;
+        return new IntervalLimiter(throttle);
     }
 
     /**
@@ -121,6 +139,23 @@ export class BggClient {
         if (maxRetryAfterMs !== undefined && (typeof maxRetryAfterMs !== 'number' || Number.isNaN(maxRetryAfterMs) || maxRetryAfterMs < 0)) {
             throw bad('retry.maxRetryAfterMs', 'a non-negative number');
         }
+        if (opts.throttle !== undefined && opts.throttle !== false) {
+            const th = opts.throttle as unknown;
+            if (typeof th !== 'object' || th === null || Array.isArray(th)) {
+                throw bad('throttle', 'false, a Limiter or { minIntervalMs }');
+            }
+            if ('acquire' in th) {
+                const { acquire, pause } = th as { acquire?: unknown; pause?: unknown };
+                if (typeof acquire !== 'function' || (pause !== undefined && typeof pause !== 'function')) {
+                    throw bad('throttle', 'false, a Limiter or { minIntervalMs }');
+                }
+            } else {
+                const ms = (th as { minIntervalMs?: unknown }).minIntervalMs;
+                if (ms !== undefined && (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0)) {
+                    throw bad('throttle.minIntervalMs', 'a non-negative number');
+                }
+            }
+        }
         if (opts.parse !== undefined) {
             const pr = opts.parse as unknown;
             if (typeof pr !== 'object' || pr === null || Array.isArray(pr)) throw bad('parse', 'an object');
@@ -158,4 +193,9 @@ export class BggClient {
     static Create(options?: BggClientOptions): BggClient {
         return new BggClient(BggClient.validate(options));
     }
+}
+
+/** A caller-supplied Limiter, as opposed to ThrottleOptions: it has `acquire`. */
+function isLimiter(throttle: object): throttle is Limiter {
+    return typeof (throttle as { acquire?: unknown }).acquire === 'function';
 }

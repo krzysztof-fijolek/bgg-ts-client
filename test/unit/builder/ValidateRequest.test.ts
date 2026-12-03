@@ -90,7 +90,7 @@ describe('validateRequest', () => {
 
 describe('client-level validation', () => {
     const build = (fetch: ReturnType<typeof mockFetch>, apiKey: string | undefined = 'k') =>
-        BggClient.Create({ fetch, apiKey, timeoutMs: 0 });
+        BggClient.Create({ fetch, apiKey, timeoutMs: 0, throttle: false });
 
     it('never calls fetch for an invalid request', async () => {
         const fetch = mockFetch();

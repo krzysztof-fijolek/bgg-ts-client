@@ -42,6 +42,10 @@ export type { EndpointClient, BatchEndpointClient, PagedEndpointClient } from ".
 export { DEFAULT_RETRY_OPTIONS } from "./fetcher";
 export type { RetryOptions, RetryPolicy, ResolvedRetryOptions } from "./fetcher";
 
+// Throttle configuration: the `throttle` option, or a Limiter to share.
+export { IntervalLimiter } from "./fetcher";
+export type { Limiter, ThrottleOptions } from "./fetcher";
+
 // Transport contract. Exported so the `baseUrl` extension point documented in
 // the changelog is actually reachable now that deep imports are refused.
 export type { IFetcher } from "./fetcher";

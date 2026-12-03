@@ -2,6 +2,7 @@ import { IFetcher } from '../interface';
 import type { RequestOptions } from '../../client/dto/RequestOptions';
 import { RawHttpError } from './RawHttpError';
 import { abortReason, firstAborted } from './abort';
+import type { Limiter } from './IntervalLimiter';
 import {
   ResolvedRetryOptions,
   RetryPolicy,
@@ -22,6 +23,8 @@ type Bucket = 'queued' | 'rateLimited' | 'serverError' | 'networkError';
 export interface RetryingFetcherConfig {
   /** Client-wide cancellation; checked alongside the per-call signal. */
   signal?: AbortSignal;
+  /** Told to pause before a rate-limited retry, so that queued requests back off too. */
+  limiter?: Limiter;
 }
 
 /**
@@ -36,10 +39,12 @@ export interface RetryingFetcherConfig {
  * - An aborted call or client signal stops it at once with the signal's
  *   reason, before an attempt or during a back-off; `BaseBggClient.guard`
  *   turns that into `BggAbortError`.
+ * - Before a rate-limited (429/503) retry it calls `limiter.pause(wait)`.
  */
 export class RetryingFetcher implements IFetcher<string, string> {
   readonly baseUrl: string;
   private readonly signal: AbortSignal | undefined;
+  private readonly limiter: Limiter | undefined;
 
   constructor(
     private readonly inner: IFetcher<string, string>,
@@ -48,6 +53,7 @@ export class RetryingFetcher implements IFetcher<string, string> {
   ) {
     this.baseUrl = normalizeBaseUrl(inner.baseUrl);
     this.signal = config.signal;
+    this.limiter = config.limiter;
   }
 
   async doFetch(query: string, options: RequestOptions): Promise<string> {
@@ -81,6 +87,7 @@ export class RetryingFetcher implements IFetcher<string, string> {
 
         const wait = this.computeDelay(policy, counts[bucket], err);
         counts[bucket]++;
+        if (bucket === 'rateLimited') this.limiter?.pause?.(wait);
         await this.delay(wait, ...signals);
       }
     }

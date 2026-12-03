@@ -138,6 +138,7 @@ describe('client level', () => {
         BggClient.Create({
             apiKey: 'k',
             timeoutMs: 0,
+            throttle: false,
             fetch: mockFetch(() => Promise.resolve(response({ body }))),
             parse,
         } as any);

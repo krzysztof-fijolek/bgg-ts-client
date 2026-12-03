@@ -18,7 +18,7 @@ import {
 
 /** Builds a client with no timeout and no network retries. */
 const build = (options: BggClientOptions) =>
-    BggClient.Create({ timeoutMs: 0, retry: { networkError: { maxAttempts: 0 } }, ...options });
+    BggClient.Create({ timeoutMs: 0, throttle: false, retry: { networkError: { maxAttempts: 0 } }, ...options });
 
 const hot = { type: 'boardgame' as const };
 

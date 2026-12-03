@@ -1,5 +1,5 @@
 import { BggClient } from '../../../src/master';
-import { RetryingFetcher } from '../../../src/fetcher';
+import { RetryingFetcher, TextFetcher, ThrottlingFetcher } from '../../../src/fetcher';
 import { BggValidationError } from '../../../src/errors';
 import { mockFetch } from '../utils/fetchMock';
 
@@ -44,6 +44,15 @@ describe('BggClient — retry wiring', () => {
     // Reach into one of the resource clients to inspect its fetcher:
     const fetcher = (client.thing as any).fetcher;
     expect(fetcher).toBeInstanceOf(RetryingFetcher);
+  });
+
+  it('composes RetryingFetcher(ThrottlingFetcher(TextFetcher)), or drops the throttle with throttle: false', () => {
+    const throttled = (BggClient.Create({ fetch, apiKey: 'TEST_KEY', throttle: { minIntervalMs: 10 } }).thing as any).fetcher;
+    expect(throttled.inner).toBeInstanceOf(ThrottlingFetcher);
+    expect(throttled.inner.inner).toBeInstanceOf(TextFetcher);
+
+    const direct = (BggClient.Create({ fetch, apiKey: 'TEST_KEY', throttle: false }).thing as any).fetcher;
+    expect(direct.inner).toBeInstanceOf(TextFetcher);
   });
 
   it('accepts a retry option override without throwing', () => {

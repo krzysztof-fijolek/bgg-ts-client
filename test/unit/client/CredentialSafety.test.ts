@@ -12,7 +12,7 @@ import { mockFetch, rejectionOf, response } from '../utils/fetchMock';
 
 /** Builds a client with no timeout and no network retries. */
 const build = (options: BggClientOptions) =>
-    BggClient.Create({ timeoutMs: 0, retry: { networkError: { maxAttempts: 0 } }, ...options });
+    BggClient.Create({ timeoutMs: 0, throttle: false, retry: { networkError: { maxAttempts: 0 } }, ...options });
 
 const hot = { type: 'boardgame' as const };
 
@@ -32,7 +32,7 @@ function exposedText(err: unknown): string {
 
 function constructionError(options: BggClientOptions): unknown {
     try {
-        BggClient.Create({ fetch: mockFetch(), ...options });
+        BggClient.Create({ fetch: mockFetch(), timeoutMs: 0, throttle: false, ...options });
     } catch (e) {
         return e;
     }

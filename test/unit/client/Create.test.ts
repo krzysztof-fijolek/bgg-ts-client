@@ -90,6 +90,15 @@ describe('BggClient.Create — option type validation', () => {
         ['timeoutMs', { timeoutMs: NaN }],
         ['signal', { signal: {} }],
         ['retry', { retry: 'x' }],
+        ['throttle', { throttle: true }],
+        ['throttle', { throttle: 500 }],
+        ['throttle', { throttle: null }],
+        ['throttle', { throttle: [] }],
+        ['throttle', { throttle: { acquire: 'no' } }],
+        ['throttle', { throttle: { acquire: () => Promise.resolve(), pause: 1 } }],
+        ['throttle.minIntervalMs', { throttle: { minIntervalMs: -1 } }],
+        ['throttle.minIntervalMs', { throttle: { minIntervalMs: '500' } }],
+        ['throttle.minIntervalMs', { throttle: { minIntervalMs: Infinity } }],
     ])('rejects a wrong-typed %s', (name, bad) => {
         const create = () => BggClient.Create({ fetch, apiKey: 'KEY', ...(bad as object) } as any);
 
@@ -105,7 +114,11 @@ describe('BggClient.Create — option type validation', () => {
         expect(() => BggClient.Create({
             fetch, apiKey: 'KEY', cookie: 'a=b', baseUrl: 'https://h/x', headers: { 'X-A': 'b' },
             userAgent: false, timeoutMs: 0, signal: new AbortController().signal, retry: {},
+            throttle: { minIntervalMs: 0 },
         })).not.toThrow();
+        expect(() => BggClient.Create({ fetch, throttle: false })).not.toThrow();
+        expect(() => BggClient.Create({ fetch, throttle: {} })).not.toThrow();
+        expect(() => BggClient.Create({ fetch, throttle: { acquire: () => Promise.resolve() } })).not.toThrow();
         expect(() => BggClient.Create({ fetch, userAgent: 'mine/1' })).not.toThrow();
     });
 

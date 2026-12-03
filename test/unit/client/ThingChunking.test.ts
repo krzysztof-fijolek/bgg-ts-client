@@ -21,7 +21,7 @@ function thingServer() {
 const idsIn = (fetch: jest.Mock, call: number) =>
     (new URL(fetch.mock.calls[call][0]).searchParams.get('id') ?? '').split(',').filter(Boolean);
 
-const make = (fetch: any) => BggClient.Create({ fetch, apiKey: 'k', timeoutMs: 0 });
+const make = (fetch: any) => BggClient.Create({ fetch, apiKey: 'k', timeoutMs: 0, throttle: false });
 
 describe('/thing chunking', () => {
     it('splits a 45-id query into 20/20/5 and returns 45 items', async () => {
