@@ -14,6 +14,7 @@ export { BggClient } from "./master";
 export { BggClient as default } from "./master";
 
 export { BGG_API_BASE_URL } from "./constants";
+export { VERSION } from "./version";
 
 export {
   BggClientError,
@@ -33,14 +34,15 @@ export type { BggErrorKind, BggParseErrorReason } from "./errors";
 
 // Options accepted by BggClient.Create.
 export type { BggClientOptions } from "./client/dto/BggClientOptions";
-export type { QueryOptions, PaginationRequestDto, ProgressResponseDto, RequestOptions, ProgressOptions } from "./client/dto";
+export type { QueryOptions, ProgressResponseDto, RequestOptions, ProgressOptions, IterateOptions } from "./client/dto";
+// Parser configuration: the `parse` option.
+export type { ParseOptions } from "./responseparser";
 
 // Public endpoint interfaces that type BggClient's properties.
 export type { EndpointClient, BatchEndpointClient, PagedEndpointClient } from "./client/interface";
 
 // Retry policy configuration.
-export { DEFAULT_RETRY_OPTIONS } from "./fetcher";
-export type { RetryOptions, RetryPolicy, ResolvedRetryOptions } from "./fetcher";
+export type { RetryOptions, RetryPolicy } from "./fetcher";
 
 // Throttle configuration: the `throttle` option, or a Limiter to share.
 export { IntervalLimiter } from "./fetcher";
@@ -50,15 +52,11 @@ export type { Limiter, ThrottleOptions } from "./fetcher";
 export { MemoryCache } from "./cache";
 export type { CacheAdapter, CacheOptions } from "./cache";
 
-// Transport contract. Exported so the `baseUrl` extension point documented in
-// the changelog is actually reachable now that deep imports are refused.
-export type { IFetcher } from "./fetcher";
 // The `fetch` option's signature.
 export type { FetchLike, FetchResponseLike } from "./fetcher";
 
 // Request shapes, one per endpoint.
 export type {
-  IRequest,
   IThingRequest,
   IFamilyRequest,
   IForumlistRequest,
@@ -86,7 +84,6 @@ export type {
   PlaysSubtype,
   HotType,
   HotTypes,
-  Range,
 } from "./bgg-database-types";
 
 export type {

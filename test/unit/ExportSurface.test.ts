@@ -8,21 +8,43 @@ import * as browser from '../../src/index.browser';
  */
 describe('public export surface', () => {
     const runtimeExports = [
-        'BggClient',
         'BGG_API_BASE_URL',
-        'DEFAULT_RETRY_OPTIONS',
+        'BggAbortError',
+        'BggApiError',
+        'BggAuthError',
+        'BggBlockedError',
+        'BggClient',
+        'BggClientError',
+        'BggNetworkError',
+        'BggParseError',
+        'BggQueuedError',
+        'BggRateLimitError',
+        'BggRequestTimeoutError',
+        'BggTimeoutError',
+        'BggValidationError',
         'IntervalLimiter',
         'MemoryCache',
-        'BggClientError',
-        'BggApiError',
-        'BggParseError',
-        'BggTimeoutError',
-        'BggRateLimitError',
+        'VERSION',
+        'default',
     ];
 
-    it.each(runtimeExports)('exports %s from the main entry', (name) => {
-        expect(main).toHaveProperty(name);
-        expect((main as Record<string, unknown>)[name]).toBeDefined();
+    const absent = ['DEFAULT_RETRY_OPTIONS', 'IFetcher', 'ResolvedRetryOptions', 'PaginationRequestDto', 'IRequest', 'Range', 'IBggThingClient'];
+
+    it('exports exactly the contract value set', () => {
+        expect(Object.keys(main).sort()).toEqual([...runtimeExports].sort());
+    });
+
+    it('browser entry exports exactly the same names', () => {
+        expect(Object.keys(browser).sort()).toEqual(Object.keys(main).sort());
+    });
+
+    it.each(absent)('does not export %s', (name) => {
+        expect(name in main).toBe(false);
+        expect(name in browser).toBe(false);
+    });
+
+    it('keeps BggTimeoutError as the same class as BggQueuedError', () => {
+        expect(main.BggTimeoutError).toBe(main.BggQueuedError);
     });
 
     it('exposes Create on BggClient and no CreateNew', () => {
@@ -66,18 +88,5 @@ describe('type surface', () => {
         const flag: main.ParameterOneOrZero = 1;
 
         expect([options, retry, thing, collection, hot, query, flag].every(Boolean)).toBe(true);
-    });
-
-    /**
-     * The changelog advertises IFetcher.baseUrl as a public extension point, so
-     * the contract has to be reachable now that deep imports are refused.
-     */
-    it('exposes the IFetcher contract from the root', () => {
-        const fetcher: main.IFetcher<string, string> = {
-            baseUrl: 'https://proxy.example.com/bgg',
-            doFetch: () => Promise.resolve('<items/>'),
-        };
-
-        expect(fetcher.baseUrl).toBe('https://proxy.example.com/bgg');
     });
 });

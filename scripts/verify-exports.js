@@ -38,6 +38,13 @@ const esmEntry = root_.import.default;
 const browserCjsEntry = root_.browser.require.default;
 const browserEsmEntry = root_.browser.import.default;
 
+const EXPECTED_VALUES = [
+  'BGG_API_BASE_URL', 'BggAbortError', 'BggApiError', 'BggAuthError', 'BggBlockedError', 'BggClient',
+  'BggClientError', 'BggNetworkError', 'BggParseError', 'BggQueuedError', 'BggRateLimitError',
+  'BggRequestTimeoutError', 'BggTimeoutError', 'BggValidationError', 'IntervalLimiter', 'MemoryCache',
+  'VERSION', 'default',
+];
+
 const main = async () => {
 
 console.log('exports map targets:');
@@ -57,9 +64,25 @@ await check('require entry exposes BggClient with Create', () => {
 
 await check('require entry exposes the error hierarchy', () => {
   const mod = require(path.join(root, cjsEntry));
-  for (const name of ['BggClientError', 'BggApiError', 'BggParseError', 'BggTimeoutError', 'BggRateLimitError']) {
+  for (const name of EXPECTED_VALUES.filter((n) => n.startsWith('Bgg') && n.endsWith('Error'))) {
     assert.strictEqual(typeof mod[name], 'function', `${name} missing`);
   }
+});
+
+/** Contract 1.1: the exact runtime value set, identical in both builds. */
+await check('CJS and ESM builds export exactly the contract value set', async () => {
+  const cjs = Object.keys(require(path.join(root, cjsEntry))).sort();
+  const esm = Object.keys(await import(pathToFileURL(path.join(root, esmEntry)).href)).sort();
+  assert.deepStrictEqual(cjs, [...EXPECTED_VALUES].sort(), 'CJS export set differs from the contract');
+  assert.deepStrictEqual(esm, cjs, 'ESM and CJS export different names');
+});
+
+await check('browser builds export the same names as the main entry', async () => {
+  const main_ = Object.keys(require(path.join(root, cjsEntry))).sort();
+  const bCjs = Object.keys(require(path.join(root, browserCjsEntry))).sort();
+  const bEsm = Object.keys(await import(pathToFileURL(path.join(root, browserEsmEntry)).href)).sort();
+  assert.deepStrictEqual(bCjs, main_);
+  assert.deepStrictEqual(bEsm, main_);
 });
 
 /**
