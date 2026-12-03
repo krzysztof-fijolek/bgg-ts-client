@@ -35,8 +35,7 @@ export function mapPoll(raw: any): BggPollDto | undefined {
   }
 
   if (name === 'suggested_playerage') {
-    const inner = raw?.results?.result ?? raw?.results;
-    const results = toArray(inner).map((r: any) => ({
+    const results = pollResults(raw).map((r: any) => ({
       value: attr(r, 'value'),
       numvotes: int(attr(r, 'numvotes')),
     }));
@@ -45,13 +44,21 @@ export function mapPoll(raw: any): BggPollDto | undefined {
 
   if (name !== 'language_dependence') return undefined;
 
-  const inner = raw?.results?.result ?? raw?.results;
-  const results = toArray(inner).map((r: any) => ({
+  const results = pollResults(raw).map((r: any) => ({
     level: int(attr(r, 'level')),
     value: attr(r, 'value'),
     numvotes: int(attr(r, 'numvotes')),
   }));
   return { name, title, totalvotes, results };
+}
+
+/**
+ * The `<result>` nodes of a poll that has a single `<results>` block. The
+ * response parser always gives `results` and `result` as arrays (its
+ * ARRAY_ELEMENTS); a lone object is accepted too.
+ */
+function pollResults(raw: any): any[] {
+  return toArray(raw?.results).flatMap((block: any) => toArray(block?.result));
 }
 
 export function mapThingVersion(raw: any): BggThingVersionDto {

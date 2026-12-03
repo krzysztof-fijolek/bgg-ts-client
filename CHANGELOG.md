@@ -179,6 +179,13 @@ The 25th item of the 1.0 plan is a documentation fix to 0.3.0: see the new
   `''`).
 - **Unknown users.** BGG answers an unknown name with HTTP 404; `user.query`
   resolves to `undefined` for it.
+- **DTO fields that were never filled.** The `suggested_playerage` and
+  `language_dependence` polls kept one empty result instead of all of them;
+  `thing.marketplace[].listdate` and `.link` and `collection.items[].comment`
+  were always `undefined`.
+- **Empty values are `undefined`.** An empty element (for example a guild's
+  blank `location` lines, or an empty `<description>`) gave `""`; a blank
+  number gave `0`; a `0000-00-00 00:00:00` timestamp gave a date in 1899.
 - **The package resolves from Node ESM and from CDNs** (esm.sh, Skypack, Deno).
   `dist/esm` used to ship directory imports such as `from './master'`, which
   Node's ESM resolver rejects with `ERR_UNSUPPORTED_DIR_IMPORT`. A post-build

@@ -120,18 +120,23 @@ export class BggThingDtoParser extends BaseEntityDtoParser<BggThingDto> {
   }
 
   private mapMarket(raw: any): BggMarketplaceItemDto[] {
-    return this.toArray(raw?.listing).map((l: any) => ({
-      listdate: this.dateBggLocal(this.attr(l?.listdate, 'value')),
-      price: {
-        currency: this.attr(l?.price, 'currency'),
-        value: this.num(this.attr(l?.price, 'value')),
-      },
-      condition: this.attr(l?.condition, 'value'),
-      notes: this.attr(l?.notes, 'value'),
-      link: {
-        href: this.attr(l?.link, 'href'),
-        title: this.attr(l?.link, 'title'),
-      },
-    }));
+    return this.toArray(raw?.listing).map((l: any) => {
+      // `link` is in the response parser's ARRAY_ELEMENTS, so it arrives as an array.
+      const link = this.toArray(l?.link)[0];
+      return {
+        // BGG sends RFC 2822 here (`Sat, 25 Feb 2017 07:28:00 +0000`).
+        listdate: this.dateRfc2822(this.attr(l?.listdate, 'value')),
+        price: {
+          currency: this.attr(l?.price, 'currency'),
+          value: this.num(this.attr(l?.price, 'value')),
+        },
+        condition: this.attr(l?.condition, 'value'),
+        notes: this.attr(l?.notes, 'value'),
+        link: {
+          href: this.attr(link, 'href'),
+          title: this.attr(link, 'title'),
+        },
+      };
+    });
   }
 }

@@ -107,3 +107,25 @@ describe('extras', () => {
     });
   });
 });
+
+describe('empty values (contract §1.8.3)', () => {
+  it('text() is undefined for an empty or blank element', () => {
+    expect(text('')).toBeUndefined();
+    expect(text({ '#text': '' })).toBeUndefined();
+    expect(text('  \n\t')).toBeUndefined();
+    expect(text(' a ')).toBe(' a ');
+  });
+
+  it('int() and num() are undefined for a blank string, not 0', () => {
+    expect(int(' ')).toBeUndefined();
+    expect(num('\t')).toBeUndefined();
+    expect(int(' ', 5)).toBe(5);
+    expect(int(' 7 ')).toBe(7);
+  });
+
+  it('dateBggLocal() maps the zero date to undefined', () => {
+    expect(dateBggLocal('0000-00-00 00:00:00')).toBeUndefined();
+    expect(dateBggLocal('2020-00-10 00:00:00')).toBeUndefined();
+    expect(dateBggLocal('2020-02-00 00:00:00')).toBeUndefined();
+  });
+});

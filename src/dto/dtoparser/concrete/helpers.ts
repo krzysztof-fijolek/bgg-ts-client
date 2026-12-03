@@ -9,26 +9,30 @@ export function attr<T = string>(node: any, key: string, defaultValue?: T): T | 
   return (v === undefined || v === '') ? defaultValue : (v as unknown as T);
 }
 
+/** Element text. An empty or blank element is undefined, never "" (contract §1.8.3). */
 export function text(node: any): string | undefined {
   if (node === null || node === undefined) return undefined;
-  if (typeof node === 'string') return node;
-  if (typeof node === 'number' || typeof node === 'boolean') return String(node);
-  if (typeof node === 'object' && '#text' in node) {
-    const t = node['#text'];
-    return t === undefined ? undefined : String(t);
-  }
-  return undefined;
+  let value: string | undefined;
+  if (typeof node === 'string') value = node;
+  else if (typeof node === 'number' || typeof node === 'boolean') value = String(node);
+  else if (typeof node === 'object' && '#text' in node && node['#text'] !== undefined) value = String(node['#text']);
+  return value === undefined || value.trim() === '' ? undefined : value;
+}
+
+/** Missing or blank. `Number(' ')` is 0, which must not stand in for an absent value. */
+function isBlank(value: unknown): boolean {
+  return value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
 }
 
 export function int(value: unknown, defaultValue?: number): number | undefined {
-  if (value === undefined || value === null || value === '') return defaultValue;
+  if (isBlank(value)) return defaultValue;
   const n = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(n)) return defaultValue;
   return Math.trunc(n);
 }
 
 export function num(value: unknown, defaultValue?: number): number | undefined {
-  if (value === undefined || value === null || value === '') return defaultValue;
+  if (isBlank(value)) return defaultValue;
   const n = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(n)) return defaultValue;
   return n;
@@ -59,6 +63,8 @@ export function dateBggLocal(value: unknown): Date | undefined {
   const s = String(value).trim();
   const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})$/.exec(s);
   if (!m) return undefined;
+  // BGG's "never" is `0000-00-00 00:00:00`; Date.UTC would turn it into 1899.
+  if (+m[1] === 0 || +m[2] === 0 || +m[3] === 0) return undefined;
   const ms = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
   return Number.isFinite(ms) ? new Date(ms) : undefined;
 }
