@@ -2,7 +2,7 @@ import type { IFetcher, FetchLike, FetchResponseLike } from '../interface';
 import type { RequestOptions } from '../../client/dto/RequestOptions';
 import { RawHttpError } from './RawHttpError';
 import { abortReason, firstAborted } from './abort';
-import { redactError } from './redact';
+import { cookieSecrets, redactError, redactSecrets } from './redact';
 import { DEFAULT_TIMEOUT_MS, isBggHost, normalizeBaseUrl, resolveApiKey } from '../../constants';
 import { BggAuthError, BggNetworkError, BggRequestTimeoutError } from '../../errors';
 import { VERSION } from '../../version';
@@ -66,7 +66,8 @@ export class TextFetcher implements IFetcher<string, string> {
     }
     const cookie = options.cookie ?? this.cookie;
     const headers = this.buildHeaders(apiKey, cookie);
-    const attempt = new Attempt(url, [options.signal, this.signal], options.timeoutMs ?? this.timeoutMs, [apiKey, cookie]);
+    const secrets = [apiKey, ...cookieSecrets(cookie)];
+    const attempt = new Attempt(url, [options.signal, this.signal], options.timeoutMs ?? this.timeoutMs, secrets);
     // Called unbound: browsers and Workers throw "Illegal invocation" when a
     // native fetch runs with any receiver other than the global object.
     const fetchImpl = this.fetchImpl;
@@ -90,9 +91,11 @@ export class TextFetcher implements IFetcher<string, string> {
       }
 
       const retryAfterMs = parseRetryAfter(response.headers?.get?.('Retry-After'));
+      // Masked before truncation, so a secret cut at the boundary cannot leak
+      // in part. A proxy that echoes the request would otherwise expose it.
       const bodyPreview = await attempt
         .race(response.text())
-        .then((t) => (t || '').slice(0, 500))
+        .then((t) => redactSecrets(t || '', secrets).slice(0, 500))
         .catch(() => undefined);
 
       throw new RawHttpError(response.status, url, retryAfterMs, bodyPreview);

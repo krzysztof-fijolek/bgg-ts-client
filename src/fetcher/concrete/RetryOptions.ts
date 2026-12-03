@@ -5,10 +5,16 @@ export interface RetryPolicy {
 }
 
 export interface RetryOptions {
+  /** HTTP 202 (BGG queued the request). */
   queued?: Partial<RetryPolicy>;
+  /** HTTP 429 and 503. */
   rateLimited?: Partial<RetryPolicy>;
+  /** Any other 5xx. */
   serverError?: Partial<RetryPolicy>;
+  /** BggNetworkError and per-attempt timeouts. */
   networkError?: Partial<RetryPolicy>;
+  /** A Retry-After above this rejects at once with BggRateLimitError instead of sleeping. Default 60_000. */
+  maxRetryAfterMs?: number;
 }
 
 export interface ResolvedRetryOptions {
@@ -16,6 +22,7 @@ export interface ResolvedRetryOptions {
   rateLimited: RetryPolicy;
   serverError: RetryPolicy;
   networkError: RetryPolicy;
+  maxRetryAfterMs: number;
 }
 
 export const DEFAULT_RETRY_OPTIONS: ResolvedRetryOptions = {
@@ -23,6 +30,7 @@ export const DEFAULT_RETRY_OPTIONS: ResolvedRetryOptions = {
   rateLimited:  { baseDelayMs: 2000, maxDelayMs: 30000, maxAttempts: 5 },
   serverError:  { baseDelayMs: 1000, maxDelayMs: 10000, maxAttempts: 3 },
   networkError: { baseDelayMs: 1000, maxDelayMs: 10000, maxAttempts: 3 },
+  maxRetryAfterMs: 60000,
 };
 
 export function resolveRetryOptions(input: RetryOptions | undefined): ResolvedRetryOptions {
@@ -31,5 +39,6 @@ export function resolveRetryOptions(input: RetryOptions | undefined): ResolvedRe
     rateLimited:  { ...DEFAULT_RETRY_OPTIONS.rateLimited,  ...(input?.rateLimited  ?? {}) },
     serverError:  { ...DEFAULT_RETRY_OPTIONS.serverError,  ...(input?.serverError  ?? {}) },
     networkError: { ...DEFAULT_RETRY_OPTIONS.networkError, ...(input?.networkError ?? {}) },
+    maxRetryAfterMs: input?.maxRetryAfterMs ?? DEFAULT_RETRY_OPTIONS.maxRetryAfterMs,
   };
 }

@@ -50,6 +50,7 @@ export class BggClient {
         const fetcher: IFetcher<string, string> = new RetryingFetcher(
             inner,
             resolveRetryOptions(options.retry),
+            { signal: options.signal },
         );
         const responseParser: IResponseParser<string, any> = new XmlResponseParser(options.parse);
         const paginator: IRequestPaginator = new RequestPaginator();
@@ -115,6 +116,10 @@ export class BggClient {
         }
         if (opts.retry !== undefined && (typeof opts.retry !== 'object' || opts.retry === null || Array.isArray(opts.retry))) {
             throw bad('retry', 'an object');
+        }
+        const maxRetryAfterMs = (opts.retry as { maxRetryAfterMs?: unknown } | undefined)?.maxRetryAfterMs;
+        if (maxRetryAfterMs !== undefined && (typeof maxRetryAfterMs !== 'number' || Number.isNaN(maxRetryAfterMs) || maxRetryAfterMs < 0)) {
+            throw bad('retry.maxRetryAfterMs', 'a non-negative number');
         }
         if (opts.parse !== undefined) {
             const pr = opts.parse as unknown;

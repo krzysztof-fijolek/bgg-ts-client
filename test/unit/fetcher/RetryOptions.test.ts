@@ -27,4 +27,9 @@ describe('resolveRetryOptions', () => {
     expect(r.serverError).toEqual(DEFAULT_RETRY_OPTIONS.serverError);
     expect(r.networkError).toEqual(DEFAULT_RETRY_OPTIONS.networkError);
   });
+
+  it('carries the top-level maxRetryAfterMs, default 60 000', () => {
+    expect(resolveRetryOptions(undefined).maxRetryAfterMs).toBe(60000);
+    expect(resolveRetryOptions({ maxRetryAfterMs: 200000 }).maxRetryAfterMs).toBe(200000);
+  });
 });

@@ -7,6 +7,7 @@ import {
 import {
   BggApiError,
   BggAuthError,
+  BggNetworkError,
   BggTimeoutError,
   BggRateLimitError,
   BggValidationError,
@@ -164,12 +165,12 @@ describe('RetryingFetcher', () => {
     expect(inner.calls).toBe(2);
   });
 
-  it('classifies non-RawHttpError thrown by inner fetcher as networkError and retries', async () => {
+  it('classifies BggNetworkError thrown by inner fetcher as networkError and retries', async () => {
     const inner = new StubFetcher();
     const opts = resolveRetryOptions({ networkError: { maxAttempts: 2, baseDelayMs: 10, maxDelayMs: 20 } });
     inner.results = [
-      () => Promise.reject(new Error('ENETUNREACH')),
-      () => Promise.reject(new Error('ENETUNREACH')),
+      () => Promise.reject(new BggNetworkError('https://x', new Error('ENETUNREACH'))),
+      () => Promise.reject(new BggNetworkError('https://x', new Error('ENETUNREACH'))),
       ok('<x/>'),
     ];
     const r = new RetryingFetcher(inner, opts);
@@ -183,13 +184,15 @@ describe('RetryingFetcher', () => {
     const inner = new StubFetcher();
     const opts = resolveRetryOptions({ networkError: { maxAttempts: 1, baseDelayMs: 10, maxDelayMs: 20 } });
     inner.results = [
-      () => Promise.reject(new Error('ENETUNREACH')),
-      () => Promise.reject(new Error('ENETUNREACH')),
+      () => Promise.reject(new BggNetworkError('https://x', new Error('ENETUNREACH'))),
+      () => Promise.reject(new BggNetworkError('https://x', new Error('ENETUNREACH'))),
     ];
     const r = new RetryingFetcher(inner, opts);
     const p = r.doFetch('https://x', {});
     await runAllTimersAndFlush();
+    await expect(p).rejects.toBeInstanceOf(BggNetworkError);
     await expect(p).rejects.toThrow('ENETUNREACH');
+    expect(inner.calls).toBe(2);
   });
 
   it('passes the per-call options to the inner fetcher on every attempt', async () => {

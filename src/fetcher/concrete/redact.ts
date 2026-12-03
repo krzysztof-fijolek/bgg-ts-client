@@ -21,6 +21,26 @@ export function redactError(err: unknown, secrets: ReadonlyArray<string | undefi
   return patterns.length === 0 ? err : redactValue(err, patterns, 0);
 }
 
+/** `text` with every occurrence of `secrets` masked. */
+export function redactSecrets(text: string, secrets: ReadonlyArray<string | undefined>): string {
+  const patterns = secretPatterns(secrets);
+  return patterns.length === 0 ? text : redactText(text, patterns);
+}
+
+/**
+ * The secrets a Cookie header carries: the whole value, plus each cookie's own
+ * value, so an echo that reformats the header (one cookie per line, JSON) is
+ * still covered. Values too short to be told from other text are left out.
+ */
+export function cookieSecrets(cookie: string | undefined): string[] {
+  if (!cookie) return [];
+  const values = cookie
+    .split(';')
+    .map((pair) => pair.slice(pair.indexOf('=') + 1).trim())
+    .filter((value) => value.length >= MIN_FRAGMENT);
+  return [cookie, ...values];
+}
+
 function redactValue(value: unknown, patterns: string[], depth: number): unknown {
   if (typeof value === 'string') return redactText(value, patterns);
   if (!(value instanceof Error) || depth > MAX_DEPTH) return value;
