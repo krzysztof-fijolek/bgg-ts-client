@@ -3,6 +3,7 @@ import { BggAbortError, BggAuthError, BggClientError, BggValidationError } from 
 import { IFetcher } from "../../fetcher";
 import { abortReason, firstAborted } from "../../fetcher/concrete/abort";
 import { IQueryBuilder } from "../../query";
+import { validateRequest } from "../../query/validateRequest";
 import { IResponseParser } from "../../responseparser";
 import { hasUnsafeHeaderChars, isBggHost, normalizeBaseUrl, resolveApiKey, unsafeHeaderValueMessage } from "../../constants";
 import type { RequestOptions } from "../dto/RequestOptions";
@@ -48,7 +49,10 @@ export abstract class BaseBggClient<TRequest extends object, TResponse> {
 
     async query(request: TRequest, options?: RequestOptions): Promise<TResponse> {
         const callOptions = options ?? {};
-        return this.guard(() => this.internalQuery(request, callOptions), callOptions);
+        return this.guard(() => {
+            this.validate(request);
+            return this.internalQuery(request, callOptions);
+        }, callOptions);
     }
 
     /**
@@ -65,6 +69,14 @@ export abstract class BaseBggClient<TRequest extends object, TResponse> {
             if (aborted) throw new BggAbortError(this.endpointName, abortReason(aborted));
             throw new BggClientError(this.endpointName, error instanceof Error ? error : undefined);
         }
+    }
+
+    /**
+     * Structure check, run first in every entry point: it precedes preflight,
+     * so a malformed request is reported even when no token is configured.
+     */
+    protected validate(request: TRequest): void {
+        validateRequest(this.endpointName, request as Record<string, unknown>);
     }
 
     protected async internalQuery(request: TRequest, options: RequestOptions): Promise<TResponse> {

@@ -33,6 +33,7 @@ export abstract class PaginatedBggClient<TRequest extends IRequest, TItem>
     async query(request: TRequest, options?: RequestOptions): Promise<TItem[]> {
         const callOptions = options ?? {};
         return this.guard(async () => {
+            this.validate(request);
             if (Array.isArray(request.id) && request.id.length > this.queryLimit) {
                 const pages = this.paginator.paginate<TRequest>(request, this.queryLimit);
                 const collection: TItem[] = [];
@@ -60,6 +61,7 @@ export abstract class PaginatedBggClient<TRequest extends IRequest, TItem>
         // Per-call RequestOptions reach queryWithProgress with ProgressOptions (Task 4b).
         const callOptions: RequestOptions = {};
         return this.guard(async () => {
+            this.validate(request);
             const pages = this.paginator.paginate<TRequest>(request, progressOptions?.limit);
             for (const page of pages) {
                 const data = await this.internalQuery(page.request, callOptions);
