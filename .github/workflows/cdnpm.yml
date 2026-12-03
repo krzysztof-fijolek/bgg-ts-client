@@ -41,6 +41,11 @@ jobs:
       - name: Build and verify the published entry points
         run: yarn build
 
+      # Packs, installs the tarball into a temp project and resolves it by name
+      # (CJS, ESM, browser condition), as CI does.
+      - name: Verify the packed package
+        run: yarn verify:pack
+
       - name: Tag matches package.json version
         run: |
           PKG_VERSION="v$(node -p "require('./package.json').version")"
@@ -53,7 +58,16 @@ jobs:
             exit 1
           fi
 
+      # A prerelease (v1.2.3-rc.1: the version has a "-") goes to the "next"
+      # dist-tag; only a plain v1.2.3 becomes "latest". npm 10 would otherwise
+      # publish a prerelease as latest.
       - name: Publish to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish --provenance --access public
+        run: |
+          case "${GITHUB_REF_NAME}" in
+            v*-*) DIST_TAG=next ;;
+            *) DIST_TAG=latest ;;
+          esac
+          echo "Publishing ${GITHUB_REF_NAME} with dist-tag ${DIST_TAG}"
+          npm publish --provenance --access public --tag "${DIST_TAG}"
