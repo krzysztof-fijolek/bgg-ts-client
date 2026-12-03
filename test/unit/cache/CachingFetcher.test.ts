@@ -412,8 +412,11 @@ describe('slow or hung adapters', () => {
     const never = () => new Promise<never>(() => undefined);
     const TIMEOUT = Symbol('timeout');
     /** Resolves to `promise`'s outcome, or TIMEOUT if it has not settled within `ms`. */
-    const within = <T>(promise: Promise<T>, ms = 1000) =>
-        Promise.race([promise.catch((err: unknown) => err), new Promise<typeof TIMEOUT>((r) => setTimeout(() => r(TIMEOUT), ms))]);
+    const within = <T>(promise: Promise<T>, ms = 1000) => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const timeout = new Promise<typeof TIMEOUT>((r) => { timer = setTimeout(() => r(TIMEOUT), ms); });
+        return Promise.race([promise.catch((err: unknown) => err), timeout]).finally(() => clearTimeout(timer as ReturnType<typeof setTimeout>));
+    };
 
     it('abort while getItem pending rejects promptly with kind aborted (per-call signal)', async () => {
         const fetch = mockFetch();
