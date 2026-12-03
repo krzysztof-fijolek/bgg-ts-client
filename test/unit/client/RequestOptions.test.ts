@@ -78,6 +78,28 @@ describe('request headers', () => {
         });
     });
 
+    it('still sends User-Agent on Cloudflare Workers, which define WorkerGlobalScope but are a server runtime', async () => {
+        await withGlobal('WorkerGlobalScope', function WorkerGlobalScope() { /* marker */ }, async () => {
+            await withGlobal('navigator', { userAgent: 'Cloudflare-Workers' }, async () => {
+                const fetch = mockFetch();
+                await build({ fetch, apiKey: 'k' }).hot.query(hot);
+
+                expect(sentHeaders(fetch)['User-Agent']).toBe(`bgg-ts-client/${VERSION}`);
+            });
+        });
+    });
+
+    it('a browser web worker (WorkerGlobalScope and a browser navigator) sends none', async () => {
+        await withGlobal('WorkerGlobalScope', function WorkerGlobalScope() { /* marker */ }, async () => {
+            await withGlobal('navigator', { userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0' }, async () => {
+                const fetch = mockFetch();
+                await build({ fetch, apiKey: 'k' }).hot.query(hot);
+
+                expect(sentHeaderNames(fetch)).not.toContain('user-agent');
+            });
+        });
+    });
+
     it('still sends User-Agent when navigator exists but document does not (Node 21+, Deno, Bun)', async () => {
         await withGlobal('navigator', { userAgent: 'Node.js/22' }, async () => {
             const fetch = mockFetch();

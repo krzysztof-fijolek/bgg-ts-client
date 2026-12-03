@@ -102,7 +102,8 @@ code, plus a snippet that restores the 0.x defaults.
     429/503 rejects at once with `BggRateLimitError` instead of sleeping.
     *Migration:* raise `retry.maxRetryAfterMs` if you want to wait longer.
 21. **A `User-Agent: bgg-ts-client/<version>` header** is sent in server
-    runtimes, never from browsers or web workers.
+    runtimes (Cloudflare Workers included), never from browsers or browser web
+    workers.
     *Migration:* `userAgent: false` sends none; a string replaces it.
 22. **Query values are URL-encoded** with `encodeURIComponent`; array elements
     are joined with a literal `,`.

@@ -268,7 +268,7 @@ Every option is optional. Option types are checked when the client is built; a w
 | `baseUrl` | `string` | `BGG_API_BASE_URL` (`'https://boardgamegeek.com/xmlapi2'`) | 1.0 | Root of XML API v2. An absolute `http(s)` URL with no query string, fragment or userinfo; trailing slashes are dropped. Requests go to `${baseUrl}/${endpoint}?${query}`. Plain `http` to a host other than a loopback address logs a warning (once per `baseUrl`, and only when the client has an `apiKey` or `cookie`). |
 | `fetch` | `FetchLike` | `globalThis.fetch`, looked up on each call | 1.0 | Native `fetch`, undici and node-fetch v3 all fit. Also the supported mocking seam. |
 | `headers` | `Record<string, string>` | none | 1.0 | Extra headers on every request. `Authorization`, `Cookie` and `User-Agent` (any letter case) are ignored here. An invalid header name throws. |
-| `userAgent` | `string \| false` | `bgg-ts-client/<VERSION>` | 1.0 | Sent from server runtimes only, never from browsers or web workers. `false` sends none. |
+| `userAgent` | `string \| false` | `bgg-ts-client/<VERSION>` | 1.0 | Sent from server runtimes only (Cloudflare Workers included), never from browsers or browser web workers. `false` sends none. |
 | `timeoutMs` | `number` | `30000` | 1.0 | Per attempt. `0` disables it. At most `2147483647` (the timer limit). |
 | `signal` | `AbortSignal` | none | 1.0 | Client-wide cancellation. Once it aborts, every call rejects with `kind 'aborted'`. |
 | `retry` | `RetryOptions` | see [Retries](#retries) | 0.3 | Per-bucket overrides; omitted or `undefined` fields keep their defaults. `maxAttempts` must be a non-negative integer, the delays non-negative numbers. |

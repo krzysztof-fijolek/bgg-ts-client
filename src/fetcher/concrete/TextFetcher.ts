@@ -214,12 +214,17 @@ function withoutProtectedHeaders(headers: Record<string, string> | undefined): R
 }
 
 /**
- * Browsers and web workers own the User-Agent header. `navigator` is not a
- * signal: Node 21+, Deno, Bun and Cloudflare Workers all define it.
+ * Browsers and web workers own the User-Agent header. `navigator` alone is
+ * not a signal: Node 21+, Deno, Bun and Cloudflare Workers all define it.
+ * Cloudflare Workers also define `WorkerGlobalScope` (their global scope is a
+ * ServiceWorkerGlobalScope) but are a server runtime, recognised by their
+ * documented `navigator.userAgent` of `Cloudflare-Workers`.
  */
 function isBrowserRuntime(): boolean {
-  const g = globalThis as { document?: unknown; WorkerGlobalScope?: unknown };
-  return typeof g.document !== 'undefined' || typeof g.WorkerGlobalScope !== 'undefined';
+  const g = globalThis as { document?: unknown; WorkerGlobalScope?: unknown; navigator?: { userAgent?: unknown } };
+  if (typeof g.document !== 'undefined') return true;
+  if (typeof g.WorkerGlobalScope === 'undefined') return false;
+  return g.navigator?.userAgent !== 'Cloudflare-Workers';
 }
 
 function parseRetryAfter(header: string | null | undefined): number | undefined {
