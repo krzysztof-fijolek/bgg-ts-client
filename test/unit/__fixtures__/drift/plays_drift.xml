@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<plays total="1" page="1" termsofuse="https://boardgamegeek.com/xmlapi/termsofuse">
+  <play id="100" date="2024-01-02" quantity="1" length="30" incomplete="0" nowinstats="0" location="Home">
+    <item name="Game" objecttype="thing" objectid="5"/>
+    <players>
+      <player username="bob" userid="7" name="Bob" startposition="1" color="red" score="10" new="0" rating="0" win="1"/>
+    </players>
+  </play>
+</plays>
