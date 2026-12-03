@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.0-rc.1",
   "name": "bgg-ts-client",
   "description": "Fully typed TypeScript client for the BoardGameGeek XMLv2 API with error handling and pagination support",
   "author": "krzysztof-fijolek",
