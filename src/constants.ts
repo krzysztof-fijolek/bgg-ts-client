@@ -74,8 +74,6 @@ export function warnIfInsecureBaseUrl(normalizedBaseUrl: string): void {
     );
 }
 
-export const RETRY_DELAY_MS = 6000;
-export const MAX_RETRY_ATTEMPTS = 5;
 
 export const THING_QUERY_LIMIT = 50;
 export const FAMILY_QUERY_LIMIT = 1;

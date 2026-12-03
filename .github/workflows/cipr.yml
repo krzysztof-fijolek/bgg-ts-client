@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         # Must cover every runtime package.json `engines` admits.
-        node: ['18.x', '20.x', '22.x']
+        node: ['18.x', '20.x', '22.x', '24.x']
         os: [ubuntu-latest]
 
     steps:
@@ -36,3 +36,9 @@ jobs:
       # CJS and ESM entries and checks every leaf of the exports map.
       - name: Build and verify the published entry points
         run: yarn build
+
+      # Packs the package, installs the tarball into an empty project and resolves
+      # it by name. Needs `yarn build` first; not part of build (npm pack would
+      # re-run prepare).
+      - name: Verify the packed package resolves
+        run: yarn verify:pack

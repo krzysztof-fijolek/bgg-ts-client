@@ -10,7 +10,6 @@ export interface IBggClient<T extends IRequest, TResponse> {
     readonly fetcher: IFetcher<string, string>;
     readonly responseParser: IResponseParser<string, any>;
     readonly dtoParser: IDtoParser<TResponse>;
-    readonly token?: string
 
     query(request: T): Promise<TResponse>;
 }

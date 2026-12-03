@@ -23,17 +23,22 @@ const root = path.join(__dirname, '..');
  * Prefer the npm that ships beside the running node: a bare `npm` on PATH can be
  * a different (older) install, and old npm ignores `--pack-destination`. Run its
  * JS entry through node directly, which also avoids .cmd/shell quirks on Windows.
+ * Falls back to `npm` on PATH when none sits beside node (e.g. nvm/distro layouts).
  */
-const bundledNpm = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
-const npmCli = fs.existsSync(bundledNpm)
-  ? bundledNpm
-  : path.join(path.dirname(process.execPath), '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js');
-if (!fs.existsSync(npmCli)) {
-  console.error('verify-pack: cannot find the npm that ships with this node');
-  process.exit(1);
-}
+const npmCandidates = [
+  path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+  path.join(path.dirname(process.execPath), '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+];
+const npmCli = npmCandidates.find((file) => fs.existsSync(file));
 const npm = (args, cwd) =>
-  execFileSync(process.execPath, [npmCli, ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  npmCli
+    ? execFileSync(process.execPath, [npmCli, ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    : execFileSync('npm', args, {
+        cwd,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+        shell: process.platform === 'win32',
+      });
 const run = (cmd, args, cwd) =>
   execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
@@ -72,7 +77,9 @@ try {
     fs.writeFileSync(file, body);
     return name;
   };
-  const node = (args) => run(process.execPath, args, appDir).trim();
+  // import.meta.resolve is behind a flag before Node 20.6 (and in 18.0-18.18 only
+  // exists with it); the flag is accepted, and a no-op, on newer versions.
+  const node = (args) => run(process.execPath, ['--experimental-import-meta-resolve', ...args], appDir).trim();
 
   console.log('\nresolving "bgg-ts-client" by name:');
 
