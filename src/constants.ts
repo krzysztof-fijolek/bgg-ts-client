@@ -36,6 +36,23 @@ export function resolveApiKey(perCall: string | undefined, client: string | unde
 }
 
 /**
+ * True when `value` cannot be sent as an HTTP header value: it holds a control
+ * character other than tab (CR, LF, NUL, …), DEL, or a character above U+00FF.
+ * `fetch` rejects such a value with a message that quotes it, so credentials
+ * are checked first and refused without echoing them.
+ */
+export function hasUnsafeHeaderChars(value: string): boolean {
+    return /[^\t\x20-\x7E\x80-\xFF]/.test(value);
+}
+
+/** The validation message for a header-unsafe option. Names the option, never its value. */
+export function unsafeHeaderValueMessage(option: string): string {
+    return `${option} contains a character that is not allowed in an HTTP header ` +
+        '(a line break, NUL or other control character, or a character above U+00FF). ' +
+        'Check for a stray newline in the environment variable it came from';
+}
+
+/**
  * Resolves a user-supplied base URL to the form endpoints are appended to.
  * Blank/whitespace input falls back to the default host; trailing slashes are
  * dropped so `${base}/${endpoint}` never yields a doubled separator.

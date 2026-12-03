@@ -2,6 +2,7 @@ import type { IFetcher, FetchLike, FetchResponseLike } from '../interface';
 import type { RequestOptions } from '../../client/dto/RequestOptions';
 import { RawHttpError } from './RawHttpError';
 import { abortReason, firstAborted } from './abort';
+import { redactError } from './redact';
 import { DEFAULT_TIMEOUT_MS, isBggHost, normalizeBaseUrl, resolveApiKey } from '../../constants';
 import { BggAuthError, BggNetworkError, BggRequestTimeoutError } from '../../errors';
 import { VERSION } from '../../version';
@@ -63,15 +64,19 @@ export class TextFetcher implements IFetcher<string, string> {
     if (!apiKey && isBggHost(url)) {
       throw new BggAuthError(url, 'missing-token');
     }
-    const headers = this.buildHeaders(apiKey, options.cookie ?? this.cookie);
-    const attempt = new Attempt(url, [options.signal, this.signal], options.timeoutMs ?? this.timeoutMs);
+    const cookie = options.cookie ?? this.cookie;
+    const headers = this.buildHeaders(apiKey, cookie);
+    const attempt = new Attempt(url, [options.signal, this.signal], options.timeoutMs ?? this.timeoutMs, [apiKey, cookie]);
+    // Called unbound: browsers and Workers throw "Illegal invocation" when a
+    // native fetch runs with any receiver other than the global object.
+    const fetchImpl = this.fetchImpl;
 
     try {
       attempt.throwIfAborted();
 
       let response: FetchResponseLike;
       try {
-        response = await attempt.race(this.fetchImpl(url, { method: 'GET', headers, signal: attempt.signal }));
+        response = await attempt.race(fetchImpl(url, { method: 'GET', headers, signal: attempt.signal }));
       } catch (err) {
         throw attempt.failure(err);
       }
@@ -126,7 +131,13 @@ class Attempt {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private readonly cleanups: Array<() => void> = [];
 
-  constructor(private readonly url: string, sources: ReadonlyArray<AbortSignal | undefined>, timeoutMs: number) {
+  constructor(
+    private readonly url: string,
+    sources: ReadonlyArray<AbortSignal | undefined>,
+    timeoutMs: number,
+    /** The credentials this attempt sends; masked out of any wrapped error. */
+    private readonly secrets: ReadonlyArray<string | undefined>,
+  ) {
     this.sources = sources;
     const external = sources.filter((s): s is AbortSignal => !!s);
     const hasTimeout = timeoutMs > 0;
@@ -182,7 +193,7 @@ class Attempt {
     if (this.timedOut && this.timeoutError) return this.timeoutError;
     const aborted = firstAborted(this.sources);
     if (aborted) return abortReason(aborted);
-    return new BggNetworkError(this.url, err);
+    return new BggNetworkError(this.url, redactError(err, this.secrets));
   }
 
   dispose(): void {

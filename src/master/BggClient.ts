@@ -10,7 +10,7 @@ import { GenericQueryBuilder } from "../query";
 import { IFamilyRequest, IForumlistRequest, IThingRequest, IForumRequest, IThreadRequest, IUserRequest, IGuildRequest, IPlaysRequest, ICollectionRequest, ISearchRequest, IHotRequest } from "../request";
 import { IResponseParser, XmlResponseParser } from "../responseparser";
 import { BggValidationError } from "../errors";
-import { normalizeBaseUrl, warnIfInsecureBaseUrl } from "../constants";
+import { hasUnsafeHeaderChars, normalizeBaseUrl, unsafeHeaderValueMessage, warnIfInsecureBaseUrl } from "../constants";
 
 /**
  * @description Expose all clients to interact with Bgg api.
@@ -90,6 +90,19 @@ export class BggClient {
                     'client',
                     'apiKey is blank. Omit it, or pass the application token from https://boardgamegeek.com/applications'
                 );
+            }
+        }
+        // fetch would reject these with a message quoting the value, so they
+        // are refused here, without echoing it.
+        if (typeof opts.apiKey === 'string' && hasUnsafeHeaderChars(opts.apiKey)) {
+            throw new BggValidationError('client', unsafeHeaderValueMessage('apiKey'));
+        }
+        if (typeof opts.cookie === 'string' && hasUnsafeHeaderChars(opts.cookie)) {
+            throw new BggValidationError('client', unsafeHeaderValueMessage('cookie'));
+        }
+        for (const [name, value] of Object.entries(opts.headers ?? {})) {
+            if (typeof value === 'string' && hasUnsafeHeaderChars(value)) {
+                throw new BggValidationError('client', unsafeHeaderValueMessage(`headers["${name}"]`));
             }
         }
         try {

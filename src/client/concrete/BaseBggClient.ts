@@ -1,10 +1,10 @@
 import { IDtoParser } from "../../dto";
-import { BggAbortError, BggAuthError, BggClientError } from "../../errors";
+import { BggAbortError, BggAuthError, BggClientError, BggValidationError } from "../../errors";
 import { IFetcher } from "../../fetcher";
 import { abortReason, firstAborted } from "../../fetcher/concrete/abort";
 import { IQueryBuilder } from "../../query";
 import { IResponseParser } from "../../responseparser";
-import { isBggHost, normalizeBaseUrl, resolveApiKey } from "../../constants";
+import { hasUnsafeHeaderChars, isBggHost, normalizeBaseUrl, resolveApiKey, unsafeHeaderValueMessage } from "../../constants";
 import type { RequestOptions } from "../dto/RequestOptions";
 
 /**
@@ -78,14 +78,23 @@ export abstract class BaseBggClient<TRequest extends object, TResponse> {
 
     /**
      * Checks that run before the fetcher chain, so no cache, throttle or retry
-     * layer can see the call: an aborted signal, and a BGG host with no key
-     * (spec §1.3.1: `fetch` is never invoked).
+     * layer can see the call: an aborted signal, a per-call credential that
+     * cannot be sent as a header, and a BGG host with no key (spec §1.3.1:
+     * `fetch` is never invoked).
      */
     private preflight(url: string, options: RequestOptions): void {
         const context = this.context;
-        if (!context) return;
-        const aborted = firstAborted([options.signal, context.signal]);
+        const aborted = firstAborted([options.signal, context?.signal]);
         if (aborted) throw abortReason(aborted);
+        // fetch would reject these with a message quoting the value. A blank
+        // per-call key is never sent, so it is left to resolveApiKey.
+        if (typeof options.apiKey === 'string' && options.apiKey.trim() !== '' && hasUnsafeHeaderChars(options.apiKey)) {
+            throw new BggValidationError(this.endpointName, unsafeHeaderValueMessage('apiKey'));
+        }
+        if (typeof options.cookie === 'string' && hasUnsafeHeaderChars(options.cookie)) {
+            throw new BggValidationError(this.endpointName, unsafeHeaderValueMessage('cookie'));
+        }
+        if (!context) return;
         if (!resolveApiKey(options.apiKey, context.apiKey) && isBggHost(url)) {
             throw new BggAuthError(url, 'missing-token');
         }

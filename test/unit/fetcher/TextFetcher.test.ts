@@ -2,6 +2,7 @@ import { TextFetcher } from '../../../src/fetcher/concrete/TextFetcher';
 import { RawHttpError } from '../../../src/fetcher/concrete/RawHttpError';
 import { BggAuthError, BggNetworkError, BggRequestTimeoutError } from '../../../src/errors';
 import { BGG_API_BASE_URL } from '../../../src/constants';
+import type { FetchResponseLike } from '../../../src/fetcher';
 import { VERSION } from '../../../src/version';
 import {
     hangingFetch,
@@ -225,5 +226,71 @@ describe('TextFetcher — failures, timeout and abort', () => {
             new TextFetcher({ apiKey: 'K', fetch }).doFetch(URL_, { signal: controller.signal })
         ).rejects.toBe(reason);
         expect(fetch).not.toHaveBeenCalled();
+    });
+});
+
+describe('TextFetcher — credentials never reach a network error', () => {
+    /** Every string an error exposes, down its cause chain. */
+    const exposedText = (err: unknown): string => {
+        const parts: string[] = [];
+        let current: unknown = err;
+        for (let depth = 0; current !== undefined && current !== null && depth < 6; depth++) {
+            parts.push(String(current));
+            if (current instanceof Error) parts.push(current.message, current.stack ?? '');
+            current = (current as { cause?: unknown }).cause;
+        }
+        return parts.join('\n');
+    };
+
+    it('redacts a key quoted verbatim by fetch (as Node native fetch does)', async () => {
+        // The transport alone does not validate: this is the defence-in-depth path.
+        const apiKey = 'RAWSECRET\nx';
+        const fetch = mockFetch(() => Promise.reject(new TypeError(`Headers.append: "Bearer ${apiKey}" is an invalid header value.`)));
+
+        const err = await rejectionOf<BggNetworkError>(new TextFetcher({ apiKey, fetch, timeoutMs: 0 }).doFetch(URL_, {}));
+
+        expect(err).toBeInstanceOf(BggNetworkError);
+        expect(err.message).toMatch(/invalid header value/);
+        expect((err.cause as Error).name).toBe('TypeError');
+        expect(exposedText(err)).not.toContain('RAWSECRET');
+    });
+
+    it('redacts an escaped rendering and a nested cause, and keeps the error code', async () => {
+        const cookie = 'sid=ESCAPEDSECRET\r\nx=1';
+        const inner = Object.assign(new Error(`bad value ${JSON.stringify(cookie)}`), { code: 'ERR_INVALID_CHAR' });
+        const outer = Object.assign(new TypeError('fetch failed'), { cause: inner });
+        const fetch = mockFetch(() => Promise.reject(outer));
+
+        const err = await rejectionOf<BggNetworkError>(
+            new TextFetcher({ apiKey: 'k', cookie, fetch, timeoutMs: 0 }).doFetch(URL_, {})
+        );
+
+        expect(exposedText(err)).not.toContain('ESCAPEDSECRET');
+        const nested = (err.cause as { cause?: { code?: string } }).cause;
+        expect(nested?.code).toBe('ERR_INVALID_CHAR');
+    });
+
+    it('keeps an error that holds no secret as-is', async () => {
+        const boom = new TypeError('fetch failed');
+        const fetch = mockFetch(() => Promise.reject(boom));
+
+        const err = await rejectionOf<BggNetworkError>(new TextFetcher({ apiKey: 'K', fetch, timeoutMs: 0 }).doFetch(URL_, {}));
+
+        expect(err.cause).toBe(boom);
+    });
+});
+
+describe('TextFetcher — fetch receiver', () => {
+    it('calls the injected fetch unbound', async () => {
+        const receivers: unknown[] = [];
+        const fetch = function (this: unknown): Promise<FetchResponseLike> {
+            'use strict';
+            receivers.push(this);
+            return Promise.resolve(response());
+        };
+
+        await new TextFetcher({ apiKey: 'K', fetch, timeoutMs: 0 }).doFetch(URL_, {});
+
+        expect(receivers).toEqual([undefined]);
     });
 });
