@@ -127,6 +127,6 @@ export function warnIfInsecureBaseUrl(normalizedBaseUrl: string): void {
 }
 
 
-export const THING_QUERY_LIMIT = 50;
+export const THING_QUERY_LIMIT = 20;
 export const FAMILY_QUERY_LIMIT = 1;
 export const DEFAULT_PAGINATOR_LIMIT = 30;

@@ -1,4 +1,5 @@
 import { IDtoParser } from "../../dto";
+import { BggValidationError } from "../../errors";
 import { IFetcher } from "../../fetcher";
 import { IRequestPaginator } from "../../paginator";
 import { IQueryBuilder } from "../../query";
@@ -61,7 +62,12 @@ export abstract class PaginatedBggClient<TRequest extends IRequest, TItem>
         // caller unchanged, and it stops paging.
         const pages = await this.guard(async () => {
             this.validate(request);
-            return this.paginator.paginate<TRequest>(request, callOptions.limit ?? this.queryLimit);
+            const requested = callOptions.limit;
+            if (requested !== undefined && (!Number.isInteger(requested) || requested < 1)) {
+                throw new BggValidationError(this.endpointName, 'limit must be a positive integer');
+            }
+            // Never page larger than the endpoint accepts (BGG caps /thing at 20 ids).
+            return this.paginator.paginate<TRequest>(request, Math.min(requested ?? this.queryLimit, this.queryLimit));
         }, callOptions);
         for (const page of pages) {
             const data = await this.guard(() => this.internalQuery(page.request, callOptions), callOptions);
