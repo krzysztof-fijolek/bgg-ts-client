@@ -1,21 +1,3 @@
-HTTP/1.1 200 OK
-Server: nginx/1.19.10
-Date: Sat, 22 Jan 2022 09:43:54 GMT
-Content-Type: text/xml; charset="UTF-8"
-X-Powered-By: PHP/7.4.14
-Etag: W/"07e621803d2bb94b31ee105ba007feec"
-Cache-Control: max-age=3600
-Access-Control-Allow-Origin: *
-Content-Encoding: gzip
-Vary: Accept-Encoding
-X-Varnish: 799245968
-Age: 0
-Accept-Ranges: bytes
-Via: 1.1 varnish (Varnish/6.6), 1.1 google
-Alt-Svc: clear
-Connection: close
-Transfer-Encoding: chunked
-
 <?xml version="1.0" encoding="utf-8"?>
 <items termsofuse="https://boardgamegeek.com/xmlapi/termsofuse">
   <item type="boardgame" id="174430">

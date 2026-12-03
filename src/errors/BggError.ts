@@ -146,7 +146,7 @@ export type BggTimeoutError = BggQueuedError;
 
 export class BggParseError extends Error {
   readonly bodyPreview?: string;
-  readonly reason?: BggParseErrorReason;
+  readonly reason: BggParseErrorReason;
   readonly bodyKind?: 'html' | 'text';
 
   static [Symbol.hasInstance](v: unknown): boolean {
@@ -163,7 +163,7 @@ export class BggParseError extends Error {
     brand(this, 'BggParseError');
     this.name = 'BggParseError';
     this.bodyPreview = bodyPreview?.substring(0, PREVIEW_MAX);
-    this.reason = reason;
+    this.reason = reason ?? 'malformed';
     this.bodyKind = bodyKind;
   }
 

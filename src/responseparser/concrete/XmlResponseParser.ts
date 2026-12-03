@@ -1,17 +1,38 @@
 import { XMLParser } from 'fast-xml-parser';
 import { IResponseParser } from '../interface';
 import { BggApiError, BggParseError } from '../../errors';
+import { sniffBody } from '../sniffBody';
+import { decodeHtmlEntities } from '../decodeHtmlEntities';
+
+export interface ParseOptions {
+  /** Decode HTML entities, including BGG's double-encoded `&amp;#10;`. Default true. */
+  decodeHtmlEntities?: boolean;
+}
+
+/** Context for one parse. `url` is the request URL, used in the error for an `<errors>` body. */
+export interface ParseContext {
+  url?: string;
+}
+
+const CONTROL_CHARS = /[\x00-\x08\x0B\x0C\x0E-\x1F]/g;
 
 export class XmlResponseParser implements IResponseParser<string, any> {
   options: any = {};
   private readonly parser: XMLParser;
 
-  constructor() {
+  constructor(options?: ParseOptions) {
+    const decode = options?.decodeHtmlEntities !== false;
     this.parser = new XMLParser({
       ignoreAttributes: false,
       attributeNamePrefix: '@_',
       parseTagValue: false,
       parseAttributeValue: false,
+      ...(decode
+        ? {
+            tagValueProcessor: (_name: string, value: string) => decodeHtmlEntities(value),
+            attributeValueProcessor: (_name: string, value: string) => decodeHtmlEntities(value),
+          }
+        : {}),
       processEntities: {
         enabled: true,
         maxEntitySize: 10000,
@@ -24,19 +45,28 @@ export class XmlResponseParser implements IResponseParser<string, any> {
     });
   }
 
-  async parseResponse(xml: string): Promise<any> {
-    if (!xml || xml.trim().length === 0) {
-      throw new BggParseError('Empty XML response');
+  async parseResponse(body: string, context?: ParseContext): Promise<any> {
+    const kind = sniffBody(body ?? '');
+    if (kind === 'empty') {
+      throw new BggParseError('Empty XML response', body, 'empty');
+    }
+    if (kind === 'html' || kind === 'text') {
+      throw new BggParseError(`BGG returned ${kind} instead of XML`, body, 'non-xml', kind);
     }
 
     let parsed: any;
     try {
-      parsed = this.parser.parse(xml);
+      parsed = this.parser.parse(body.replace(CONTROL_CHARS, ''));
     } catch (err) {
       throw new BggParseError(
         `Failed to parse XML response: ${err instanceof Error ? err.message : String(err)}`,
-        xml,
+        body,
+        'malformed',
       );
+    }
+
+    if (parsed && parsed.html !== undefined) {
+      throw new BggParseError('BGG returned html instead of XML', body, 'non-xml', 'html');
     }
 
     if (parsed && parsed.errors) {
@@ -45,7 +75,7 @@ export class XmlResponseParser implements IResponseParser<string, any> {
       const message = list
         .map((e: any) => (e && (e?.message?.['#text'] ?? e?.message)) || 'Unknown error')
         .join('; ');
-      throw new BggApiError(200, '', message);
+      throw new BggApiError(200, context?.url ?? '', message);
     }
 
     return parsed;

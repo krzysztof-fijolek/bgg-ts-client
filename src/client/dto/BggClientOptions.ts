@@ -1,3 +1,4 @@
+import type { ParseOptions } from '../../responseparser';
 import type { RetryOptions, FetchLike } from '../../fetcher';
 
 export interface BggClientOptions {
@@ -29,4 +30,6 @@ export interface BggClientOptions {
   timeoutMs?: number;
   /** Client-wide cancellation. Once it aborts, every later call rejects with kind 'aborted'. */
   signal?: AbortSignal;
+  /** Response parsing options. */
+  parse?: ParseOptions;
 }

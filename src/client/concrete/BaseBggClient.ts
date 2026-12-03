@@ -84,7 +84,7 @@ export abstract class BaseBggClient<TRequest extends object, TResponse> {
         const url = `${this.resource}?${querystring}`;
         this.preflight(url, options);
         const xml = await this.fetcher.doFetch(url, options);
-        const jsonData = await this.responseParser.parseResponse(xml);
+        const jsonData = await this.responseParser.parseResponse(xml, { url });
         return this.dtoParser.parse(jsonData);
     }
 

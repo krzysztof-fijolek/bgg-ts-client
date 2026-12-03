@@ -51,7 +51,7 @@ export class BggClient {
             inner,
             resolveRetryOptions(options.retry),
         );
-        const responseParser: IResponseParser<string, any> = new XmlResponseParser();
+        const responseParser: IResponseParser<string, any> = new XmlResponseParser(options.parse);
         const paginator: IRequestPaginator = new RequestPaginator();
         // Enforced by every endpoint client before the fetcher chain.
         const context: EndpointContext = { apiKey: options.apiKey, signal: options.signal };
@@ -115,6 +115,12 @@ export class BggClient {
         }
         if (opts.retry !== undefined && (typeof opts.retry !== 'object' || opts.retry === null || Array.isArray(opts.retry))) {
             throw bad('retry', 'an object');
+        }
+        if (opts.parse !== undefined) {
+            const pr = opts.parse as unknown;
+            if (typeof pr !== 'object' || pr === null || Array.isArray(pr)) throw bad('parse', 'an object');
+            const d = (pr as { decodeHtmlEntities?: unknown }).decodeHtmlEntities;
+            if (d !== undefined && typeof d !== 'boolean') throw bad('parse.decodeHtmlEntities', 'a boolean');
         }
         // fetch would reject these with a message quoting the value, so they
         // are refused here, without echoing it.
