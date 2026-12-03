@@ -1,7 +1,9 @@
 import type { IFetcher } from '../interface';
 import type { RequestOptions } from '../../client/dto/RequestOptions';
 import type { CacheAdapter } from '../../cache/CacheAdapter';
+import { XMLParser } from 'fast-xml-parser';
 import { sniffBody } from '../../responseparser/sniffBody';
+import { CONTROL_CHARS } from '../../responseparser/controlChars';
 import { abortReason, linkSignals } from './abort';
 
 export interface CachingFetcherConfig {
@@ -135,6 +137,15 @@ function isLiveEntry(value: unknown): value is CacheEntry {
   );
 }
 
+const probe = new XMLParser({ ignoreAttributes: false });
+
+/** Only well-formed XML that the response parser will accept is stored; anything else would be replayed as a failure for the whole TTL. */
 function isCacheable(body: string): boolean {
-  return sniffBody(body) === 'xml' && !ERROR_BODY.test(body);
+  if (sniffBody(body) !== 'xml' || ERROR_BODY.test(body)) return false;
+  try {
+    const parsed = probe.parse(body.replace(CONTROL_CHARS, ''), true);
+    return !(parsed && typeof parsed === 'object' && 'html' in parsed);
+  } catch {
+    return false;
+  }
 }

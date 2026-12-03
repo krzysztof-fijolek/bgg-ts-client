@@ -38,6 +38,16 @@ function hasBrand(value: unknown, name: string): boolean {
   return Array.isArray(chain) && chain.includes(name);
 }
 
+/**
+ * `instanceof` for a library class checks the cross-copy brand. A user subclass
+ * (`class MyErr extends BggApiError {}`) inherits this static, so for it fall back
+ * to the ordinary prototype check: `new BggApiError() instanceof MyErr` stays false.
+ */
+function isBranded(self: unknown, own: unknown, value: unknown, name: string): boolean {
+  if (self !== own) return Function.prototype[Symbol.hasInstance].call(self as Function, value);
+  return hasBrand(value, name);
+}
+
 const PREVIEW_MAX = 500;
 
 export class BggApiError extends Error {
@@ -45,8 +55,8 @@ export class BggApiError extends Error {
   readonly url: string;
   readonly bodyPreview?: string;
 
-  static [Symbol.hasInstance](v: unknown): boolean {
-    return hasBrand(v, 'BggApiError');
+  static [Symbol.hasInstance](v: unknown): v is BggApiError {
+    return isBranded(this, BggApiError, v, 'BggApiError');
   }
 
   constructor(statusCode: number, url: string, message?: string, bodyPreview?: string) {
@@ -62,8 +72,8 @@ export class BggApiError extends Error {
 export class BggAuthError extends BggApiError {
   readonly reason: 'missing-token' | 'rejected';
 
-  static [Symbol.hasInstance](v: unknown): boolean {
-    return hasBrand(v, 'BggAuthError');
+  static [Symbol.hasInstance](v: unknown): v is BggAuthError {
+    return isBranded(this, BggAuthError, v, 'BggAuthError');
   }
 
   constructor(url: string, reason: 'missing-token' | 'rejected') {
@@ -81,8 +91,8 @@ export class BggAuthError extends BggApiError {
 }
 
 export class BggBlockedError extends BggApiError {
-  static [Symbol.hasInstance](v: unknown): boolean {
-    return hasBrand(v, 'BggBlockedError');
+  static [Symbol.hasInstance](v: unknown): v is BggBlockedError {
+    return isBranded(this, BggBlockedError, v, 'BggBlockedError');
   }
 
   constructor(url: string, bodyPreview?: string) {
@@ -101,8 +111,8 @@ export class BggRateLimitError extends BggApiError {
   readonly retryAfterMs: number | undefined;
   readonly attempts: number;
 
-  static [Symbol.hasInstance](v: unknown): boolean {
-    return hasBrand(v, 'BggRateLimitError');
+  static [Symbol.hasInstance](v: unknown): v is BggRateLimitError {
+    return isBranded(this, BggRateLimitError, v, 'BggRateLimitError');
   }
 
   constructor(
@@ -127,8 +137,8 @@ export class BggRateLimitError extends BggApiError {
 export class BggQueuedError extends BggApiError {
   readonly attempts: number;
 
-  static [Symbol.hasInstance](v: unknown): boolean {
-    return hasBrand(v, 'BggQueuedError');
+  static [Symbol.hasInstance](v: unknown): v is BggQueuedError {
+    return isBranded(this, BggQueuedError, v, 'BggQueuedError');
   }
 
   constructor(url: string, attempts: number) {
@@ -149,8 +159,8 @@ export class BggParseError extends Error {
   readonly reason: BggParseErrorReason;
   readonly bodyKind?: 'html' | 'text';
 
-  static [Symbol.hasInstance](v: unknown): boolean {
-    return hasBrand(v, 'BggParseError');
+  static [Symbol.hasInstance](v: unknown): v is BggParseError {
+    return isBranded(this, BggParseError, v, 'BggParseError');
   }
 
   constructor(
@@ -177,8 +187,8 @@ export class BggRequestTimeoutError extends Error {
   readonly url: string;
   readonly timeoutMs: number;
 
-  static [Symbol.hasInstance](v: unknown): boolean {
-    return hasBrand(v, 'BggRequestTimeoutError');
+  static [Symbol.hasInstance](v: unknown): v is BggRequestTimeoutError {
+    return isBranded(this, BggRequestTimeoutError, v, 'BggRequestTimeoutError');
   }
 
   constructor(url: string, timeoutMs: number) {
@@ -194,8 +204,8 @@ export class BggNetworkError extends Error {
   readonly url: string;
   readonly cause: unknown;
 
-  static [Symbol.hasInstance](v: unknown): boolean {
-    return hasBrand(v, 'BggNetworkError');
+  static [Symbol.hasInstance](v: unknown): v is BggNetworkError {
+    return isBranded(this, BggNetworkError, v, 'BggNetworkError');
   }
 
   constructor(url: string, cause: unknown) {
@@ -212,8 +222,8 @@ export class BggClientError extends Error {
   readonly endpoint: string;
   readonly cause?: Error;
 
-  static [Symbol.hasInstance](v: unknown): boolean {
-    return hasBrand(v, 'BggClientError');
+  static [Symbol.hasInstance](v: unknown): v is BggClientError {
+    return isBranded(this, BggClientError, v, 'BggClientError');
   }
 
   static is(value: unknown): value is BggClientError {
@@ -267,8 +277,8 @@ export class BggClientError extends Error {
 }
 
 export class BggValidationError extends BggClientError {
-  static [Symbol.hasInstance](v: unknown): boolean {
-    return hasBrand(v, 'BggValidationError');
+  static [Symbol.hasInstance](v: unknown): v is BggValidationError {
+    return isBranded(this, BggValidationError, v, 'BggValidationError');
   }
 
   constructor(endpoint: string, message: string) {
@@ -287,8 +297,8 @@ export class BggAbortError extends BggClientError {
   /** The raw abort reason, which need not be an `Error`. */
   readonly reason: unknown;
 
-  static [Symbol.hasInstance](v: unknown): boolean {
-    return hasBrand(v, 'BggAbortError');
+  static [Symbol.hasInstance](v: unknown): v is BggAbortError {
+    return isBranded(this, BggAbortError, v, 'BggAbortError');
   }
 
   constructor(endpoint: string, cause?: unknown) {

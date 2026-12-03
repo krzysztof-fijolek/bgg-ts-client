@@ -28,10 +28,10 @@ export class BggGuildDtoParser extends BaseEntityDtoParser<BggGuildDto> {
       members: mem ? {
         count: this.int(this.attr(mem, 'count'), 0)!,
         page: this.int(this.attr(mem, 'page'), 1)!,
-        users: this.toArray(mem.member).map((u: any) => ({
-          name: this.attr(u, 'name') || '',
-          date: this.dateRfc2822(this.attr(u, 'date')),
-        })),
+        // A member without a name is dropped rather than emitted as "" (contract §1.8.3).
+        users: this.toArray(mem.member)
+          .map((u: any) => ({ name: this.attr(u, 'name') || undefined, date: this.dateRfc2822(this.attr(u, 'date')) }))
+          .filter((u): u is { name: string; date: Date | undefined } => u.name !== undefined),
       } : undefined,
       extras: this.extras(
         raw,

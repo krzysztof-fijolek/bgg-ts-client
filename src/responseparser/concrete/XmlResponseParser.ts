@@ -3,6 +3,7 @@ import { IResponseParser } from '../interface';
 import { BggApiError, BggParseError } from '../../errors';
 import { sniffBody } from '../sniffBody';
 import { decodeHtmlEntities } from '../decodeHtmlEntities';
+import { CONTROL_CHARS } from '../controlChars';
 
 export interface ParseOptions {
   /** Decode HTML entities, including BGG's double-encoded `&amp;#10;`. Default true. */
@@ -14,7 +15,6 @@ export interface ParseContext {
   url?: string;
 }
 
-const CONTROL_CHARS = /[\x00-\x08\x0B\x0C\x0E-\x1F]/g;
 
 export class XmlResponseParser implements IResponseParser<string, any> {
   options: any = {};

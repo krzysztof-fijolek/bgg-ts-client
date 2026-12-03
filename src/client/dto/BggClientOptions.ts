@@ -12,7 +12,7 @@ export interface BggClientOptions {
   apiKey?: string;
   /** Sent as `Cookie` on every request — needed for private collections. Can be overridden per call. A request that carries a cookie is never cached. */
   cookie?: string;
-  /** Retry policy overrides; defaults from DEFAULT_RETRY_OPTIONS apply where omitted. */
+  /** Retry policy overrides; the built-in defaults (see README, "Throttling, retries and rate limits") apply where omitted. */
   retry?: RetryOptions;
   /**
    * Root of XML API v2. Defaults to BGG_API_BASE_URL. Must be an absolute

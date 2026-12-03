@@ -86,6 +86,12 @@ describe('dateRfc2822', () => {
     const d = dateRfc2822('Sat, 15 Jan 2022 17:12:38 +0000');
     expect(d!.toISOString()).toBe('2022-01-15T17:12:38.000Z');
   });
+
+  it('maps the epoch "never" sentinel to undefined', () => {
+    expect(dateRfc2822('Thu, 01 Jan 1970 00:00:00 +0000')).toBeUndefined();
+    expect(dateRfc2822('Thu, 01 Jan 1970 01:00:00 +0100')).toBeUndefined();
+    expect(dateRfc2822('Thu, 01 Jan 1970 00:00:01 +0000')!.getTime()).toBe(1000);
+  });
 });
 
 describe('extras', () => {

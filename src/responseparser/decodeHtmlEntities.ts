@@ -1,4 +1,4 @@
-const CONTROL_CHARS = /[\x00-\x08\x0B\x0C\x0E-\x1F]/g;
+import { CONTROL_CHARS } from './controlChars';
 
 const NAMED: Record<string, string> = {
   amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',

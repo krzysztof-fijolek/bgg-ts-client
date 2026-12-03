@@ -63,10 +63,11 @@ export function dateBggLocal(value: unknown): Date | undefined {
   return Number.isFinite(ms) ? new Date(ms) : undefined;
 }
 
+/** RFC-2822 timestamps; BGG's "never" sentinel (the Unix epoch, e.g. `Thu, 01 Jan 1970 00:00:00 +0000`) is undefined. */
 export function dateRfc2822(value: unknown): Date | undefined {
   if (value === undefined || value === null || value === '') return undefined;
   const ms = Date.parse(String(value));
-  return Number.isFinite(ms) ? new Date(ms) : undefined;
+  return Number.isFinite(ms) && ms !== 0 ? new Date(ms) : undefined;
 }
 
 export function extras(

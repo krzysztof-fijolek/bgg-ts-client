@@ -30,7 +30,8 @@ describe('BggForumDtoParser', () => {
     expect(typeof f.numthreads).toBe('number');
     expect(typeof f.numposts).toBe('number');
     expect(typeof f.noposting).toBe('boolean');
-    expect(f.lastpostdate instanceof Date).toBe(true);
+    // The fixture carries BGG's epoch "never" sentinel (contract §1.8.4).
+    expect(f.lastpostdate).toBeUndefined();
     expect(Array.isArray(f.threads)).toBe(true);
     expect(f.threads.length).toBeGreaterThan(0);
   });

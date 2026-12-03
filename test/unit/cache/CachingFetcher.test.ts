@@ -267,6 +267,8 @@ describe('does not cache non-xml or error bodies', () => {
         ['a BOM and declaration before <errors>', '\uFEFF<?xml version="1.0"?>\n  <errors>\n<error/></errors>'],
         ['upper-case <ERROR>', '  <ERROR>boom</ERROR>'],
         ['a BOM before HTML', '\uFEFF<html><body>x</body></html>'],
+        ['truncated XML', '<?xml version="1.0"?><items total="1"><item id="1"><name value="x"/>'],
+        ['mismatched tags', '<items><item id="1"></items>'],
     ])('%s is never written (fetcher level)', async (_label, body) => {
         const { inner } = innerReturning(body);
         const adapter = spyAdapter();
@@ -278,6 +280,16 @@ describe('does not cache non-xml or error bodies', () => {
 
     it('an element that merely starts with "error" is still cached', async () => {
         const body = '<errorlog><entry/></errorlog>';
+        const { inner } = innerReturning(body);
+        const adapter = spyAdapter();
+
+        await caching(inner, adapter).doFetch('https://boardgamegeek.com/xmlapi2/hot', {});
+
+        expect(adapter.setItem).toHaveBeenCalledTimes(1);
+    });
+
+    it('XML that only needs control characters stripped is still cached', async () => {
+        const body = '<items><item id="1"><name value="a\u0001b"/></item></items>';
         const { inner } = innerReturning(body);
         const adapter = spyAdapter();
 

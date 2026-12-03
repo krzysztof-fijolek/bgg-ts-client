@@ -36,10 +36,12 @@ const SPACING_MS = 1500;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export async function recordNotFound(apiKey: string, cookie: string | undefined, only: string[] | null): Promise<void> {
+export async function recordNotFound(apiKey: string, only: string[] | null): Promise<void> {
   const outDir = path.join(process.cwd(), 'test', 'unit', '__fixtures__', 'notfound');
   fs.mkdirSync(outDir, { recursive: true });
 
+  // No BGG_COOKIE here: a logged-in session would bake private HTML into the
+  // committed fixtures. Fixtures must be what an anonymous app token sees.
   // Capture status and body before TextFetcher sees them: a non-2xx body is
   // a fixture too, and TextFetcher keeps only a preview of it.
   const captured: { last?: { status: number; body: string } } = {};
@@ -49,7 +51,7 @@ export async function recordNotFound(apiKey: string, cookie: string | undefined,
     captured.last = { status: res.status, body };
     return { status: res.status, ok: res.ok, headers: res.headers, text: async () => body };
   };
-  const fetcher = new TextFetcher({ apiKey, cookie, fetch: capturingFetch });
+  const fetcher = new TextFetcher({ apiKey, fetch: capturingFetch });
 
   const specs = only ? NOT_FOUND_SPECS.filter((s) => only.includes(s.name)) : NOT_FOUND_SPECS;
   for (const [i, spec] of specs.entries()) {

@@ -323,7 +323,7 @@ async function main(): Promise<void> {
   const onlyArg = process.argv.find((a) => a.startsWith('--only='));
   const onlyList = onlyArg ? onlyArg.slice('--only='.length).split(',') : null;
   if (process.argv.includes('--notfound')) {
-    await recordNotFound(apiKey, cookie, onlyList);
+    await recordNotFound(apiKey, onlyList);
     return;
   }
   const selected = onlyList
