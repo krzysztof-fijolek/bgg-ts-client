@@ -31,7 +31,7 @@ export {
 } from "./errors";
 export type { BggErrorKind, BggParseErrorReason } from "./errors";
 
-// Options accepted by BggClient.Create / BggClient.CreateNew.
+// Options accepted by BggClient.Create.
 export type { BggClientOptions } from "./client/dto/BggClientOptions";
 export type { QueryOptions, PaginationRequestDto, ProgressResponseDto, RequestOptions } from "./client/dto";
 

@@ -20,7 +20,7 @@ describe('BggClient', () => {
 
     describe('Create() apiKey validation', () => {
         it('does not throw when apiKey is missing: a per-call key may supply it', () => {
-            expect(() => BggClient.CreateNew({ fetch })).not.toThrow();
+            expect(() => BggClient.Create({ fetch })).not.toThrow();
         });
 
         it.each([
@@ -40,7 +40,7 @@ describe('BggClient', () => {
 
 describe('BggClient — retry wiring', () => {
   it('wraps the TextFetcher in a RetryingFetcher by default', () => {
-    const client = BggClient.CreateNew({ fetch, apiKey: 'TEST_KEY' });
+    const client = BggClient.Create({ fetch, apiKey: 'TEST_KEY' });
     // Reach into one of the resource clients to inspect its fetcher:
     const fetcher = (client.thing as any).fetcher;
     expect(fetcher).toBeInstanceOf(RetryingFetcher);
@@ -48,7 +48,7 @@ describe('BggClient — retry wiring', () => {
 
   it('accepts a retry option override without throwing', () => {
     expect(() =>
-      BggClient.CreateNew({
+      BggClient.Create({
         fetch,
         apiKey: 'TEST_KEY',
         retry: { rateLimited: { maxAttempts: 1 } },

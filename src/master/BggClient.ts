@@ -18,13 +18,6 @@ import { hasUnsafeHeaderChars, normalizeBaseUrl, unsafeHeaderValueMessage, warnI
  */
 export class BggClient {
 
-    private static instance: BggClient;
-    /**
-     * Config fingerprint of the singleton, kept static so instances expose only
-     * their resource clients.
-     */
-    private static instanceConfig: string;
-
     // Typed with the public endpoint interfaces. thing, family and forumlist
     // keep their 0.x progress API until it moves to BatchEndpointClient.
     readonly thing: EndpointClient<IThingRequest, BggThingDto[]> & IProgressCapability<IThingRequest, BggThingDto[]>;
@@ -92,6 +85,34 @@ export class BggClient {
                 );
             }
         }
+        // Type checks name the option, never its value: it may be a secret.
+        const bad = (name: string, expected: string) =>
+            new BggValidationError('client', `${name} must be ${expected}`);
+        if (opts.cookie !== undefined && typeof opts.cookie !== 'string') throw bad('cookie', 'a string');
+        if (opts.baseUrl !== undefined && typeof opts.baseUrl !== 'string') throw bad('baseUrl', 'a string');
+        if (opts.fetch !== undefined && typeof opts.fetch !== 'function') throw bad('fetch', 'a function');
+        if (opts.headers !== undefined) {
+            const h = opts.headers as unknown;
+            if (typeof h !== 'object' || h === null || Array.isArray(h)) throw bad('headers', 'an object of string values');
+            for (const [name, value] of Object.entries(h)) {
+                if (typeof value !== 'string') throw bad(`headers["${name}"]`, 'a string');
+            }
+        }
+        if (opts.userAgent !== undefined && typeof opts.userAgent !== 'string' && opts.userAgent !== false) {
+            throw bad('userAgent', 'a string or false');
+        }
+        if (opts.timeoutMs !== undefined && (typeof opts.timeoutMs !== 'number' || !Number.isFinite(opts.timeoutMs) || opts.timeoutMs < 0)) {
+            throw bad('timeoutMs', 'a non-negative number');
+        }
+        if (opts.signal !== undefined) {
+            const sg = opts.signal as unknown as { aborted?: unknown; addEventListener?: unknown } | null;
+            if (typeof sg !== 'object' || sg === null || typeof sg.aborted !== 'boolean' || typeof sg.addEventListener !== 'function') {
+                throw bad('signal', 'an AbortSignal');
+            }
+        }
+        if (opts.retry !== undefined && (typeof opts.retry !== 'object' || opts.retry === null || Array.isArray(opts.retry))) {
+            throw bad('retry', 'an object');
+        }
         // fetch would reject these with a message quoting the value, so they
         // are refused here, without echoing it.
         if (typeof opts.apiKey === 'string' && hasUnsafeHeaderChars(opts.apiKey)) {
@@ -116,47 +137,11 @@ export class BggClient {
         return opts;
     }
 
-    private static fingerprint(options: BggClientOptions): string {
-        return JSON.stringify({
-            apiKey: options.apiKey,
-            cookie: options.cookie ?? null,
-            baseUrl: normalizeBaseUrl(options.baseUrl),
-            retry: resolveRetryOptions(options.retry),
-            headers: options.headers ?? null,
-            userAgent: options.userAgent ?? null,
-            timeoutMs: options.timeoutMs ?? null,
-        });
-    }
-
     /**
-     * Returns the process-wide singleton, creating it on first call. Options
-     * supplied to later calls are ignored; a mismatch warns rather than throws
-     * so existing callers keep working. Use CreateNew for independent clients.
+     * Builds a new, independent client on every call. Create the client once
+     * in a module and reuse it: it holds its own cache and any private limiter.
      */
     static Create(options?: BggClientOptions): BggClient {
-        // Validate before anything else: bad options must throw even once a
-        // singleton exists.
-        const opts = BggClient.validate(options);
-        const fingerprint = BggClient.fingerprint(opts);
-
-        if (!BggClient.instance) {
-            BggClient.instance = new BggClient(opts);
-            BggClient.instanceConfig = fingerprint;
-        } else if (fingerprint !== BggClient.instanceConfig) {
-            console.warn(
-                'BggClient.Create: a client already exists, so the options passed to this call were ignored. ' +
-                'Use BggClient.CreateNew(options) to build an independent client with its own apiKey, cookie, retry policy or baseUrl.'
-            );
-        }
-
-        return BggClient.instance;
-    }
-
-    /**
-     * Builds an independent, non-singleton client. Use this to talk to more
-     * than one host (e.g. a proxy and BGG directly) from the same process.
-     */
-    static CreateNew(options?: BggClientOptions): BggClient {
         return new BggClient(BggClient.validate(options));
     }
 }

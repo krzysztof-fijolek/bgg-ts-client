@@ -83,15 +83,15 @@ describe('normalizeBaseUrl', () => {
 });
 
 describe('BggClient rejects a malformed baseUrl at construction', () => {
-    it('throws from CreateNew rather than on the first request', () => {
-        expect(() => BggClient.CreateNew({ fetch, apiKey: 'KEY', baseUrl: 'localhost:3000/bgg' }))
+    it('throws from Create rather than on the first request', () => {
+        expect(() => BggClient.Create({ fetch, apiKey: 'KEY', baseUrl: 'localhost:3000/bgg' }))
             .toThrow(/baseUrl must be an absolute http\(s\) URL/);
     });
 
     it('throws a BggValidationError for the client', () => {
-        expect(() => BggClient.CreateNew({ fetch, apiKey: 'KEY', baseUrl: 'https://u:s3cr3tpw@h/bgg' }))
+        expect(() => BggClient.Create({ fetch, apiKey: 'KEY', baseUrl: 'https://u:s3cr3tpw@h/bgg' }))
             .toThrow(BggValidationError);
-        expect(() => BggClient.CreateNew({ fetch, apiKey: 'KEY', baseUrl: 'https://u:s3cr3tpw@h/bgg' }))
+        expect(() => BggClient.Create({ fetch, apiKey: 'KEY', baseUrl: 'https://u:s3cr3tpw@h/bgg' }))
             .not.toThrow(/s3cr3tpw/);
     });
 });
@@ -102,14 +102,14 @@ describe('BggClient warns about an unencrypted baseUrl', () => {
     afterEach(() => warn.mockRestore());
 
     it('warns once, mentioning the token, for plain http to a remote host', () => {
-        BggClient.CreateNew({ fetch, apiKey: 'KEY', baseUrl: 'http://example.com/x' });
+        BggClient.Create({ fetch, apiKey: 'KEY', baseUrl: 'http://example.com/x' });
         expect(warn).toHaveBeenCalledTimes(1);
         expect(String(warn.mock.calls[0][0])).toMatch(/unencrypted/);
     });
 
     it.each(['http://localhost:8080', 'http://127.0.0.1:8080', 'http://[::1]:8080', 'https://example.com/x'])(
         'does not warn for %s', (baseUrl) => {
-            BggClient.CreateNew({ fetch, apiKey: 'KEY', baseUrl });
+            BggClient.Create({ fetch, apiKey: 'KEY', baseUrl });
             expect(warn).not.toHaveBeenCalled();
         });
 });

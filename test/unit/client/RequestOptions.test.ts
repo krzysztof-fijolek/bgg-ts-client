@@ -16,9 +16,9 @@ import {
     sentHeaders,
 } from '../utils/fetchMock';
 
-/** Builds a client with no timeout and no network retries (Create is still a singleton: use CreateNew). */
+/** Builds a client with no timeout and no network retries. */
 const build = (options: BggClientOptions) =>
-    BggClient.CreateNew({ timeoutMs: 0, retry: { networkError: { maxAttempts: 0 } }, ...options });
+    BggClient.Create({ timeoutMs: 0, retry: { networkError: { maxAttempts: 0 } }, ...options });
 
 const hot = { type: 'boardgame' as const };
 
@@ -240,7 +240,7 @@ describe('transport errors', () => {
 
 describe('construction', () => {
     it('does not throw without an apiKey', () => {
-        expect(() => BggClient.CreateNew({ fetch: mockFetch() })).not.toThrow();
+        expect(() => BggClient.Create({ fetch: mockFetch() })).not.toThrow();
     });
 
     it.each([
@@ -250,7 +250,7 @@ describe('construction', () => {
     ])('throws BggValidationError for an apiKey that is %s', (_label, apiKey) => {
         let err: unknown;
         try {
-            BggClient.CreateNew({ fetch: mockFetch(), apiKey });
+            BggClient.Create({ fetch: mockFetch(), apiKey });
         } catch (e) {
             err = e;
         }
@@ -262,7 +262,7 @@ describe('construction', () => {
     it('throws BggValidationError for an invalid baseUrl', () => {
         let err: unknown;
         try {
-            BggClient.CreateNew({ fetch: mockFetch(), apiKey: 'k', baseUrl: 'localhost:3000/bgg' });
+            BggClient.Create({ fetch: mockFetch(), apiKey: 'k', baseUrl: 'localhost:3000/bgg' });
         } catch (e) {
             err = e;
         }
@@ -272,8 +272,8 @@ describe('construction', () => {
 
     it('throws BggValidationError when there is no global fetch and none is passed', () => {
         expect(typeof (globalThis as { fetch?: unknown }).fetch).toBe('undefined');
-        expect(() => BggClient.CreateNew({ apiKey: 'k' })).toThrow(BggValidationError);
-        expect(() => BggClient.CreateNew({ apiKey: 'k' })).toThrow(/No global fetch: pass options\.fetch/);
+        expect(() => BggClient.Create({ apiKey: 'k' })).toThrow(BggValidationError);
+        expect(() => BggClient.Create({ apiKey: 'k' })).toThrow(/No global fetch: pass options\.fetch/);
     });
 
     it('uses globalThis.fetch when no fetch option is given', async () => {

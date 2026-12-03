@@ -24,7 +24,7 @@ A fully typed TypeScript client for the official [BoardGameGeek XML API v2](http
 - [Quick start](#quick-start)
 - [Creating a client](#creating-a-client)
   - [Options](#options)
-  - [`Create` vs `CreateNew`](#create-vs-createnew)
+  - [`Create`](#create)
   - [Custom host (`baseUrl`)](#custom-host-baseurl)
   - [Cookie auth (private collections)](#cookie-auth-private-collections)
 - [Browser & CORS](#browser--cors)
@@ -95,30 +95,24 @@ const client = BggClient.Create({
 | `baseUrl` | `string` | `https://boardgamegeek.com/xmlapi2` | API host. Point at a proxy for browser use. Trailing slashes are ignored. |
 | `retry` | `RetryOptions` | see [Retry policy](#retry-policy) | Per-bucket retry overrides. Omitted keys keep their defaults. |
 
-### `Create` vs `CreateNew`
+### `Create`
 
-`BggClient.Create()` returns a **process-wide singleton**. The first call builds it; later calls return that same instance and **ignore the options you pass**. If those options differ from the ones the singleton was built with, the client logs a warning telling you so — it does not throw, and it does not reconfigure itself.
-
-```ts
-const a = BggClient.Create({ apiKey: 'KEY' });
-const b = BggClient.Create({ apiKey: 'KEY', baseUrl: 'https://proxy.example.com' });
-// a === b, still pointing at boardgamegeek.com, and a warning was logged.
-```
-
-When you genuinely need more than one configuration in a single process — a proxy and BGG directly, two API keys, isolated clients per test — use **`BggClient.CreateNew()`**. It validates the same options, returns a fresh independent instance every call, and never touches the singleton.
+`BggClient.Create()` returns a **new, independent client on every call**. There is no singleton: each client keeps its own options, so a proxy and BGG directly, or two API keys, can live in the same process.
 
 ```ts
-const direct  = BggClient.CreateNew({ apiKey: 'KEY' });
-const proxied = BggClient.CreateNew({ apiKey: 'KEY', baseUrl: 'https://proxy.example.com/bgg' });
+const direct  = BggClient.Create({ apiKey: 'KEY' });
+const proxied = BggClient.Create({ apiKey: 'KEY', baseUrl: 'https://proxy.example.com/bgg' });
 // direct !== proxied, and each keeps its own host.
 ```
+
+Create the client once in a module, export it and reuse it. Construction errors (a bad `baseUrl`, a blank `apiKey`, an option of the wrong type, no `fetch`) throw a `BggValidationError` synchronously.
 
 ### Custom host (`baseUrl`)
 
 Every request is built as `` `${baseUrl}/${endpoint}?${query}` ``. Override `baseUrl` to route requests through a proxy you control, or to target an alternate host:
 
 ```ts
-const client = BggClient.CreateNew({
+const client = BggClient.Create({
   apiKey: 'YOUR_API_KEY',
   baseUrl: 'https://proxy.example.com/bgg',
 });
@@ -139,7 +133,7 @@ The supported pattern is a **thin proxy that you own**: it forwards requests to 
 
 ```ts
 // In the browser. The apiKey here is a placeholder — the proxy attaches the real one.
-const client = BggClient.CreateNew({
+const client = BggClient.Create({
   apiKey: 'browser',
   baseUrl: 'https://bgg-proxy.example.workers.dev',
 });
@@ -498,7 +492,7 @@ import BggClient from 'bgg-ts-client';
 - **Types are re-exported as types.** Only `BggClient`, `BGG_API_BASE_URL`, `DEFAULT_RETRY_OPTIONS` and the error classes exist at runtime. Import the rest with `import type`, or `verbatimModuleSyntax` will emit a live import for a name the ESM entry does not have.
 - **`queryWithProgress()` now wraps its failures in `BggClientError`**, matching `query()`. It previously leaked the underlying `BggApiError`, which the documented handler rethrew.
 - **An invalid `baseUrl` throws at construction** instead of failing on the first request.
-- **New:** `baseUrl` option, `BggClient.CreateNew()`, a browser entry point that exposes the full API surface, a default export under every condition, and `IFetcher` exported from the root.
+- **New:** `baseUrl` option, `BggClient.Create()`, a browser entry point that exposes the full API surface, a default export under every condition, and `IFetcher` exported from the root.
 - Re-calling `BggClient.Create()` with different options now logs a warning. It has always ignored them; now it says so.
 
 ### 0.2 → 0.3

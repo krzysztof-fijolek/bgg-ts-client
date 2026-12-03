@@ -10,9 +10,9 @@ import { mockFetch, rejectionOf, response } from '../utils/fetchMock';
  * header value.`). No token or cookie may reach an error message that way.
  */
 
-/** Builds a client with no timeout and no network retries (Create is still a singleton: use CreateNew). */
+/** Builds a client with no timeout and no network retries. */
 const build = (options: BggClientOptions) =>
-    BggClient.CreateNew({ timeoutMs: 0, retry: { networkError: { maxAttempts: 0 } }, ...options });
+    BggClient.Create({ timeoutMs: 0, retry: { networkError: { maxAttempts: 0 } }, ...options });
 
 const hot = { type: 'boardgame' as const };
 
@@ -32,7 +32,7 @@ function exposedText(err: unknown): string {
 
 function constructionError(options: BggClientOptions): unknown {
     try {
-        BggClient.CreateNew({ fetch: mockFetch(), ...options });
+        BggClient.Create({ fetch: mockFetch(), ...options });
     } catch (e) {
         return e;
     }

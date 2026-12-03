@@ -23,9 +23,9 @@ describe('public export surface', () => {
         expect((main as Record<string, unknown>)[name]).toBeDefined();
     });
 
-    it('exposes both Create and CreateNew on BggClient', () => {
+    it('exposes Create on BggClient and no CreateNew', () => {
         expect(typeof main.BggClient.Create).toBe('function');
-        expect(typeof main.BggClient.CreateNew).toBe('function');
+        expect('CreateNew' in main.BggClient).toBe(false);
     });
 
     /**

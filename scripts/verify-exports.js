@@ -49,11 +49,10 @@ for (const [condition, target] of leaves(pkg.exports)) {
 
 console.log('\nresolution:');
 
-await check('require entry exposes BggClient with both factories', () => {
+await check('require entry exposes BggClient with Create', () => {
   const mod = require(path.join(root, cjsEntry));
   assert.strictEqual(typeof mod.BggClient, 'function', 'BggClient is not a constructor');
   assert.strictEqual(typeof mod.BggClient.Create, 'function', 'Create missing');
-  assert.strictEqual(typeof mod.BggClient.CreateNew, 'function', 'CreateNew missing');
 });
 
 await check('require entry exposes the error hierarchy', () => {
@@ -72,7 +71,6 @@ await check('require entry exposes the error hierarchy', () => {
 await check('ESM entry links and exposes BggClient', async () => {
   const mod = await import(pathToFileURL(path.join(root, esmEntry)).href);
   assert.strictEqual(typeof mod.BggClient, 'function', 'BggClient missing from the ESM entry');
-  assert.strictEqual(typeof mod.BggClient.CreateNew, 'function', 'CreateNew missing');
 });
 
 await check('ESM browser entry links and exposes a default', async () => {

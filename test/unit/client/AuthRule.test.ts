@@ -4,9 +4,9 @@ import { isBggHost } from '../../../src/constants';
 import type { BggClientOptions } from '../../../src/client/dto/BggClientOptions';
 import { mockFetch, rejectionOf, sentHeaderNames, sentHeaders } from '../utils/fetchMock';
 
-/** Builds a client with no timeout and no network retries (Create is still a singleton: use CreateNew). */
+/** Builds a client with no timeout and no network retries. */
 const build = (options: BggClientOptions) =>
-    BggClient.CreateNew({ timeoutMs: 0, retry: { networkError: { maxAttempts: 0 } }, ...options });
+    BggClient.Create({ timeoutMs: 0, retry: { networkError: { maxAttempts: 0 } }, ...options });
 
 describe('isBggHost', () => {
     it.each([
