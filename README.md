@@ -930,7 +930,7 @@ How it behaves:
 - **The key comes from the request URL only** (`'bgg:' + url` by default), so it never contains a token or cookie. The per-call `apiKey` does not change the key: BGG data is the same for every token. A call to a BGG host without a token is refused before the cache is consulted.
 - The adapter stores `{ v: 1, body, expiresAt }` (the raw XML). The TTL is passed to the adapter in **seconds** (`{ ttl }`, the unstorage convention); the client also checks `expiresAt` itself, so adapters may ignore it.
 - A cache hit skips both the throttle and the retry logic.
-- Reads honour abort: an aborted call does not wait for a slow store. Writes are fire-and-forget: a response never waits for the write.
+- Reads honour abort: an aborted call does not wait for a slow store. Writes are fire-and-forget: a response never waits for the write. On a runtime that may stop unfinished work once your handler returns (Cloudflare Workers, some serverless platforms), a write still pending then can be lost; the next call is simply a miss.
 - An adapter that throws or rejects never fails a request: a failed read falls through to the network, and a failed write is ignored.
 - Per call, `{ cache: false }` skips the cache entirely.
 
