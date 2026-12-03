@@ -67,6 +67,7 @@
     "test": "jest --verbose",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "verify:exports": "node scripts/verify-exports.js",
+    "verify:pack": "node scripts/verify-pack.js",
     "audit:bgg": "ts-node --transpile-only --project tsconfig.scripts.json scripts/audit/index.ts",
     "prepare": "yarn run build:ts",
     "tsc:watch": "tsc -w",

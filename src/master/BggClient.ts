@@ -7,7 +7,7 @@ import { IRequestPaginator, RequestPaginator } from "../paginator";
 import { GenericQueryBuilder } from "../query";
 import { IFamilyRequest, IForumlistRequest, IThingRequest, IForumRequest, IThreadRequest, IUserRequest, IGuildRequest, IPlaysRequest, ICollectionRequest, ISearchRequest, IHotItemsRequest } from "../request";
 import { IResponseParser, XmlResponseParser } from "../responseparser";
-import { normalizeBaseUrl } from "../constants";
+import { normalizeBaseUrl, warnIfInsecureBaseUrl } from "../constants";
 
 /**
  * @description Expose all clients to interact with Bgg api.
@@ -35,6 +35,7 @@ export class BggClient {
     readonly hot: Omit<IBggHotClient, "builder" | "fetcher" | "responseParser" | "resource" | "dtoParser">;
 
     private constructor(apiKey: string, cookie?: string, retry?: RetryOptions, baseUrl?: string) {
+        warnIfInsecureBaseUrl(normalizeBaseUrl(baseUrl));
         const inner = new TextFetcher(apiKey, cookie, baseUrl);
         const fetcher: IFetcher<string, string> = new RetryingFetcher(
             inner,

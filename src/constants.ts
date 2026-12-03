@@ -9,17 +9,22 @@ export const BGG_API_BASE_URL = 'https://boardgamegeek.com/xmlapi2';
  * typo ('localhost:3000/bgg') builds a client that fails only on the first
  * request, inside the networkError retry bucket — several seconds of backoff
  * ending in an error that never mentions baseUrl.
+ *
+ * Also rejects a query string, a fragment and userinfo (user:password@): the
+ * endpoint path and query are appended to this value, so a query or fragment
+ * would corrupt every request, and credentials belong in `apiKey`, not a URL.
  */
 export function normalizeBaseUrl(baseUrl?: string): string {
     const trimmed = baseUrl?.trim();
     if (!trimmed) return BGG_API_BASE_URL;
 
-    // One message for every rejection: 'localhost:3000/bgg' parses as a URL with
+    // One message for the shape errors: 'localhost:3000/bgg' parses as a URL with
     // the scheme 'localhost:', so a separate "bad protocol" error would report
-    // that instead of the real mistake, which is the missing scheme.
-    const reject = () => {
+    // that instead of the real mistake, which is the missing scheme. The quoted
+    // value has userinfo redacted: messages end up in logs.
+    const reject = (reason = 'must be an absolute http(s) URL') => {
         throw new Error(
-            `BggClient: baseUrl must be an absolute http(s) URL, received "${trimmed}". ` +
+            `BggClient: baseUrl ${reason}, received "${redactUserinfo(trimmed)}". ` +
             'Include the scheme, e.g. https://proxy.example.com/bgg'
         );
     };
@@ -33,8 +38,40 @@ export function normalizeBaseUrl(baseUrl?: string): string {
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
         return reject();
     }
+    if (parsed.username || parsed.password) {
+        return reject('must not contain credentials (user:password@)');
+    }
+    // A bare '?' or '#' leaves parsed.search/hash empty, so test the raw string.
+    if (parsed.search || parsed.hash || /[?#]/.test(trimmed)) {
+        return reject('must not contain a query string or fragment');
+    }
 
     return trimmed.replace(/\/+$/, '');
+}
+
+/** Replaces anything that looks like userinfo in a string quoted in a message. */
+function redactUserinfo(value: string): string {
+    const scheme = /^[a-z][a-z0-9+.-]*:\/\//i.exec(value)?.[0] ?? '';
+    const rest = value.slice(scheme.length);
+    const authorityEnd = rest.search(/[/?#]/);
+    const authority = authorityEnd === -1 ? rest : rest.slice(0, authorityEnd);
+    const at = authority.lastIndexOf('@');
+    return at === -1 ? value : `${scheme}***@${rest.slice(at + 1)}`;
+}
+
+/**
+ * Warns when the token would travel over plain http to a non-loopback host.
+ * Call once per client construction, not from normalizeBaseUrl (which runs
+ * several times per client).
+ */
+export function warnIfInsecureBaseUrl(normalizedBaseUrl: string): void {
+    const { protocol, hostname } = new URL(normalizedBaseUrl);
+    if (protocol !== 'http:') return;
+    if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]') return;
+    console.warn(
+        `BggClient: baseUrl "${normalizedBaseUrl}" uses plain http, so the API token travels unencrypted. ` +
+        'Use https unless this is a local development proxy.'
+    );
 }
 
 export const RETRY_DELAY_MS = 6000;

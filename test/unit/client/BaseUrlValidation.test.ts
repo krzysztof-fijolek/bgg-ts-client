@@ -37,6 +37,40 @@ describe('normalizeBaseUrl', () => {
         expect(() => normalizeBaseUrl('localhost:3000/bgg')).toThrow(/"localhost:3000\/bgg"/);
     });
 
+    it.each([
+        ['a query string', 'https://h/bgg?x=1'],
+        ['a bare query marker', 'https://h/bgg?'],
+        ['a fragment', 'https://h/bgg#a'],
+        ['a username', 'https://someuser@h/bgg'],
+        ['userinfo', 'https://u:p@h/bgg'],
+    ])('rejects %s', (_label, value) => {
+        expect(() => normalizeBaseUrl(value)).toThrow(/baseUrl/);
+    });
+
+    it('never echoes userinfo in the rejection message', () => {
+        let message = '';
+        try {
+            normalizeBaseUrl('https://hunter:s3cr3tpw@h/bgg');
+        } catch (e) {
+            message = (e as Error).message;
+        }
+        expect(message).toMatch(/baseUrl/);
+        expect(message).not.toContain('s3cr3tpw');
+        expect(message).not.toContain('hunter');
+    });
+
+    it('never echoes userinfo when the scheme is missing either', () => {
+        let message = '';
+        try {
+            normalizeBaseUrl('hunter:s3cr3tpw@h/bgg');
+        } catch (e) {
+            message = (e as Error).message;
+        }
+        expect(message).toMatch(/baseUrl/);
+        expect(message).not.toContain('s3cr3tpw');
+        expect(message).not.toContain('hunter');
+    });
+
     it('is idempotent', () => {
         const once = normalizeBaseUrl('https://proxy.example.com/bgg/');
         expect(normalizeBaseUrl(once)).toBe(once);
@@ -48,4 +82,22 @@ describe('BggClient rejects a malformed baseUrl at construction', () => {
         expect(() => BggClient.CreateNew({ apiKey: 'KEY', baseUrl: 'localhost:3000/bgg' }))
             .toThrow(/baseUrl must be an absolute http\(s\) URL/);
     });
+});
+
+describe('BggClient warns about an unencrypted baseUrl', () => {
+    let warn: jest.SpyInstance;
+    beforeEach(() => { warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined); });
+    afterEach(() => warn.mockRestore());
+
+    it('warns once, mentioning the token, for plain http to a remote host', () => {
+        BggClient.CreateNew({ apiKey: 'KEY', baseUrl: 'http://example.com/x' });
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(String(warn.mock.calls[0][0])).toMatch(/unencrypted/);
+    });
+
+    it.each(['http://localhost:8080', 'http://127.0.0.1:8080', 'http://[::1]:8080', 'https://example.com/x'])(
+        'does not warn for %s', (baseUrl) => {
+            BggClient.CreateNew({ apiKey: 'KEY', baseUrl });
+            expect(warn).not.toHaveBeenCalled();
+        });
 });
