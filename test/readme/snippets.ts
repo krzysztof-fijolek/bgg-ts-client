@@ -215,12 +215,17 @@ export default {
 
     // The token is added here, on the server. It never reaches the browser.
     const search = new URL(req.originalUrl, 'http://localhost').search;
-    const upstream = await fetch(`${BGG}/${req.params.endpoint}${search}`, {
-      headers: { Authorization: `Bearer ${process.env.BGG_API_KEY}` },
-    });
-    const retryAfter = upstream.headers.get('Retry-After');
-    if (retryAfter) res.set('Retry-After', retryAfter);
-    return res.status(upstream.status).type(upstream.headers.get('Content-Type') ?? 'text/xml').send(await upstream.text());
+    try {
+      const upstream = await fetch(`${BGG}/${req.params.endpoint}${search}`, {
+        headers: { Authorization: `Bearer ${process.env.BGG_API_KEY}` },
+      });
+      const retryAfter = upstream.headers.get('Retry-After');
+      if (retryAfter) res.set('Retry-After', retryAfter);
+      return res.status(upstream.status).type(upstream.headers.get('Content-Type') ?? 'text/xml').send(await upstream.text());
+    } catch {
+      // BGG unreachable. Express 4 does not catch a rejected async handler, so answer here.
+      return res.sendStatus(502);
+    }
   });
 
   app.listen(3000); // browser client: baseUrl: 'https://your-server.example.com/bgg'
