@@ -1,5 +1,6 @@
 import type { ParseOptions } from '../../responseparser';
 import type { RetryOptions, FetchLike, Limiter, ThrottleOptions } from '../../fetcher';
+import type { CacheOptions } from '../../cache';
 
 export interface BggClientOptions {
   /**
@@ -9,7 +10,7 @@ export interface BggClientOptions {
    * it, and then no Authorization header is sent. A blank value throws.
    */
   apiKey?: string;
-  /** Sent as `Cookie` on every request — needed for private collections. Can be overridden per call. */
+  /** Sent as `Cookie` on every request — needed for private collections. Can be overridden per call. A request that carries a cookie is never cached. */
   cookie?: string;
   /** Retry policy overrides; defaults from DEFAULT_RETRY_OPTIONS apply where omitted. */
   retry?: RetryOptions;
@@ -36,6 +37,11 @@ export interface BggClientOptions {
    * `{ minIntervalMs }` creates a private limiter for this client. `false` disables throttling.
    */
   throttle?: ThrottleOptions | Limiter | false;
+  /**
+   * Off by default. `{}` turns on a MemoryCache with a 1 h TTL. Only XML bodies
+   * are cached, keyed by URL; a request with a cookie bypasses the cache.
+   */
+  cache?: CacheOptions | false;
   /** Response parsing options. */
   parse?: ParseOptions;
 }

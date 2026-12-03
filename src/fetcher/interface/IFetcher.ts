@@ -1,6 +1,6 @@
 import type { RequestOptions } from '../../client/dto/RequestOptions';
 
-/** Internal: one link of the transport chain (Retrying → Text). */
+/** Internal: one link of the transport chain (Caching → Retrying → Throttling → Text). */
 export interface IFetcher<Q, D> {
     /**
      * API host that clients prepend to their endpoint name. Optional so that

@@ -15,3 +15,5 @@ export { ThrottlingFetcher } from './ThrottlingFetcher';
 export type { ThrottlingFetcherConfig } from './ThrottlingFetcher';
 export { IntervalLimiter } from './IntervalLimiter';
 export type { Limiter, ThrottleOptions } from './IntervalLimiter';
+export { CachingFetcher } from './CachingFetcher';
+export type { CachingFetcherConfig } from './CachingFetcher';

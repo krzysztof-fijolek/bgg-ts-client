@@ -4,7 +4,8 @@ import type { EndpointContext } from "../client/concrete/BaseBggClient";
 import { BggClientOptions } from "../client/dto/BggClientOptions";
 import { BggFamilyDtoParser, BggThingDtoParser, BggForumlistDtoParser, BggForumDtoParser, BggThreadDtoParser, BggUserDtoParser, BggGuildDtoParser, BggPlayDtoParser, BggCollectionDtoParser, BggSearchDtoParser, BggHotDtoParser } from "../dto";
 import type { BggThingDto, BggFamilyDto, BggForumlistDto, BggForumDto, BggThreadDto, BggUserDto, BggGuildDto, BggPlaysDto, BggCollectionDto, BggSearchDto, BggHotDto } from "../dto";
-import { IFetcher, TextFetcher, RetryingFetcher, ThrottlingFetcher, IntervalLimiter, resolveRetryOptions } from "../fetcher";
+import { IFetcher, TextFetcher, RetryingFetcher, ThrottlingFetcher, CachingFetcher, IntervalLimiter, resolveRetryOptions } from "../fetcher";
+import { MemoryCache } from "../cache";
 import type { Limiter } from "../fetcher";
 import { getDefaultLimiter } from "../fetcher/defaultLimiters";
 import { IRequestPaginator, RequestPaginator } from "../paginator";
@@ -53,11 +54,20 @@ export class BggClient {
         const throttled: IFetcher<string, string> = limiter
             ? new ThrottlingFetcher(inner, limiter, { signal: options.signal })
             : inner;
-        const fetcher: IFetcher<string, string> = new RetryingFetcher(
+        const retrying: IFetcher<string, string> = new RetryingFetcher(
             throttled,
             resolveRetryOptions(options.retry),
             { signal: options.signal, limiter },
         );
+        // Outermost, so a hit costs no throttle slot and no retry.
+        const fetcher: IFetcher<string, string> = options.cache
+            ? new CachingFetcher(retrying, {
+                adapter: options.cache.adapter ?? new MemoryCache(),
+                ttlMs: options.cache.ttlMs ?? DEFAULT_CACHE_TTL_MS,
+                key: options.cache.key ?? defaultCacheKey,
+                cookie: options.cookie,
+            })
+            : retrying;
         const responseParser: IResponseParser<string, any> = new XmlResponseParser(options.parse);
         const paginator: IRequestPaginator = new RequestPaginator();
         // Enforced by every endpoint client before the fetcher chain.
@@ -156,6 +166,22 @@ export class BggClient {
                 }
             }
         }
+        if (opts.cache !== undefined && opts.cache !== false) {
+            const c = opts.cache as unknown;
+            if (typeof c !== 'object' || c === null || Array.isArray(c)) throw bad('cache', 'false or { adapter?, ttlMs?, key? }');
+            const { adapter, ttlMs, key } = c as { adapter?: unknown; ttlMs?: unknown; key?: unknown };
+            if (adapter !== undefined) {
+                const a = adapter as { getItem?: unknown; setItem?: unknown; removeItem?: unknown } | null;
+                if (typeof a !== 'object' || a === null || typeof a.getItem !== 'function' || typeof a.setItem !== 'function'
+                    || (a.removeItem !== undefined && typeof a.removeItem !== 'function')) {
+                    throw bad('cache.adapter', 'an object with getItem and setItem functions');
+                }
+            }
+            if (ttlMs !== undefined && (typeof ttlMs !== 'number' || !Number.isFinite(ttlMs) || ttlMs < 0)) {
+                throw bad('cache.ttlMs', 'a non-negative number');
+            }
+            if (key !== undefined && typeof key !== 'function') throw bad('cache.key', 'a function');
+        }
         if (opts.parse !== undefined) {
             const pr = opts.parse as unknown;
             if (typeof pr !== 'object' || pr === null || Array.isArray(pr)) throw bad('parse', 'an object');
@@ -194,6 +220,12 @@ export class BggClient {
         return new BggClient(BggClient.validate(options));
     }
 }
+
+/** `cache: {}` keeps a body for one hour. */
+const DEFAULT_CACHE_TTL_MS = 3_600_000;
+
+/** The URL alone: credentials travel in headers, so they never reach the key. */
+const defaultCacheKey = (url: string): string => 'bgg:' + url;
 
 /** A caller-supplied Limiter, as opposed to ThrottleOptions: it has `acquire`. */
 function isLimiter(throttle: object): throttle is Limiter {

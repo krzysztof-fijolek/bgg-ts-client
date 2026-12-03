@@ -2,13 +2,13 @@
 export interface RequestOptions {
   /** Overrides the client key for this call only. A blank value counts as absent. */
   apiKey?: string;
-  /** Overrides the client cookie for this call only. */
+  /** Overrides the client cookie for this call only. Turns the cache off for this call. */
   cookie?: string;
   /** Cancels this call. It rejects with `kind 'aborted'`. */
   signal?: AbortSignal;
   /** Per-attempt timeout in ms; overrides the client value. `0` disables it. */
   timeoutMs?: number;
-  /** `false` skips the cache entirely (no read, no write). */
+  /** `false` skips the cache entirely (no read, no write). `true` does nothing when no cache is configured. */
   cache?: boolean;
 }
 

@@ -12,6 +12,7 @@ describe('public export surface', () => {
         'BGG_API_BASE_URL',
         'DEFAULT_RETRY_OPTIONS',
         'IntervalLimiter',
+        'MemoryCache',
         'BggClientError',
         'BggApiError',
         'BggParseError',

@@ -46,6 +46,10 @@ export type { RetryOptions, RetryPolicy, ResolvedRetryOptions } from "./fetcher"
 export { IntervalLimiter } from "./fetcher";
 export type { Limiter, ThrottleOptions } from "./fetcher";
 
+// Cache configuration: the `cache` option, or an adapter such as an unstorage Storage.
+export { MemoryCache } from "./cache";
+export type { CacheAdapter, CacheOptions } from "./cache";
+
 // Transport contract. Exported so the `baseUrl` extension point documented in
 // the changelog is actually reachable now that deep imports are refused.
 export type { IFetcher } from "./fetcher";
