@@ -1,5 +1,6 @@
 import { BaseListItemDtoParser } from './BaseDtoParser';
 import {
+  BggPollDto,
   BggThingDto,
   BggThingStatsDto,
   BggThingVersionDto,
@@ -8,6 +9,12 @@ import {
   BggMarketplaceItemDto,
 } from '../../concrete/BggThingDto';
 
+const KNOWN_CHILDREN = [
+  'thumbnail', 'image', 'name', 'description', 'yearpublished', 'minplayers', 'maxplayers',
+  'playingtime', 'minplaytime', 'maxplaytime', 'minage', 'link', 'poll', 'poll-summary',
+  'statistics', 'videos', 'comments', 'marketplacelistings', 'versions',
+];
+
 export class BggThingDtoParser extends BaseListItemDtoParser<BggThingDto> {
   protected extractData(parsed: any): any {
     return parsed?.items?.item;
@@ -15,6 +22,15 @@ export class BggThingDtoParser extends BaseListItemDtoParser<BggThingDto> {
 
   protected mapItem(raw: any): BggThingDto {
     const names = this.toArray(raw?.name).map((n: any) => this.mapName(n));
+    const polls: BggPollDto[] = [];
+    const unknownPolls: unknown[] = [];
+    for (const rawPoll of this.toArray(raw?.poll)) {
+      const mapped = this.mapPoll(rawPoll);
+      if (mapped) polls.push(mapped);
+      else unknownPolls.push(rawPoll);
+    }
+    const extras = this.extras(raw, ['id', 'type'], KNOWN_CHILDREN);
+    if (unknownPolls.length > 0) extras['poll'] = unknownPolls;
     return {
       id: this.int(this.attr(raw, 'id'))!,
       type: this.attr(raw, 'type'),
@@ -34,7 +50,7 @@ export class BggThingDtoParser extends BaseListItemDtoParser<BggThingDto> {
       maxplaytime: this.int(this.attr(raw?.maxplaytime, 'value')),
       minage: this.int(this.attr(raw?.minage, 'value')),
       links: this.toArray(raw?.link).map((l: any) => this.mapLink(l)),
-      polls: this.toArray(raw?.poll).map((p: any) => this.mapPoll(p)),
+      polls,
       pollSummary: raw?.['poll-summary']
         ? this.toArray(raw['poll-summary']).map((p: any) => this.mapPollSummary(p))
         : undefined,
@@ -43,15 +59,7 @@ export class BggThingDtoParser extends BaseListItemDtoParser<BggThingDto> {
       comments: raw?.comments ? this.mapComments(raw.comments) : undefined,
       marketplace: raw?.marketplacelistings ? this.mapMarket(raw.marketplacelistings) : undefined,
       versions: raw?.versions ? this.mapVersions(raw.versions) : undefined,
-      extras: this.extras(
-        raw,
-        ['id', 'type'],
-        [
-          'thumbnail', 'image', 'name', 'description', 'yearpublished', 'minplayers', 'maxplayers',
-          'playingtime', 'minplaytime', 'maxplaytime', 'minage', 'link', 'poll', 'poll-summary',
-          'statistics', 'videos', 'comments', 'marketplacelistings', 'versions',
-        ],
-      ),
+      extras,
     };
   }
 

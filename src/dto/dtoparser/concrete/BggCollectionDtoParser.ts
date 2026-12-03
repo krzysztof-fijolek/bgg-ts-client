@@ -16,6 +16,7 @@ export class BggCollectionDtoParser extends BaseDtoParser<BggCollectionDto> {
       pubdate: this.dateRfc2822(this.attr(wrapper, 'pubdate')),
       termsofuse: this.attr(wrapper, 'termsofuse'),
       items,
+      extras: this.extras(wrapper, ['totalitems', 'pubdate', 'termsofuse'], ['item']),
     };
   }
 

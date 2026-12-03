@@ -1,3 +1,15 @@
+export interface BggUserListEntryDto {
+  id: number;
+  name: string;
+}
+
+export interface BggUserRankedEntryDto {
+  id: number;
+  rank: number;
+  type: string;
+  name: string;
+}
+
 export interface BggUserDto {
   id: number;
   name: string | undefined;
@@ -17,9 +29,9 @@ export interface BggUserDto {
   steamaccount: string | undefined;
   traderating: number | undefined;
   marketrating: number | undefined;
-  buddies: { id: number; name: string }[] | undefined;
-  guilds: { id: number; name: string }[] | undefined;
-  top: { id: number; rank: number; type: string; name: string }[] | undefined;
-  hot: { id: number; rank: number; type: string; name: string }[] | undefined;
+  buddies: BggUserListEntryDto[] | undefined;
+  guilds: BggUserListEntryDto[] | undefined;
+  top: BggUserRankedEntryDto[] | undefined;
+  hot: BggUserRankedEntryDto[] | undefined;
   extras: Record<string, unknown>;
 }

@@ -42,7 +42,7 @@ describe('BggGuildDtoParser', () => {
 
   it('parses members with count, page, and user list with Date date', async () => {
     const out = parser.parse(await xmlParser.parseResponse(xml));
-    const m = out[0].members;
+    const m = out[0].members!;
     expect(typeof m.count).toBe('number');
     expect(m.count).toBe(16974);
     expect(typeof m.page).toBe('number');

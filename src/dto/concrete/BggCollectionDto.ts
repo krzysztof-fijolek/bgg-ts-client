@@ -5,6 +5,7 @@ export interface BggCollectionDto {
   pubdate: Date | undefined;
   termsofuse: string | undefined;
   items: BggCollectionItemDto[];
+  extras: Record<string, unknown>;
 }
 
 export interface BggCollectionItemDto {

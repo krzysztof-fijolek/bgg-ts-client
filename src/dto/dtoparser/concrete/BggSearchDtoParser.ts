@@ -9,6 +9,7 @@ export class BggSearchDtoParser extends BaseDtoParser<BggSearchDto> {
       total: this.int(this.attr(wrapper, 'total')),
       termsofuse: this.attr(wrapper, 'termsofuse'),
       items,
+      extras: this.extras(wrapper, ['total', 'termsofuse'], ['item']),
     };
   }
 

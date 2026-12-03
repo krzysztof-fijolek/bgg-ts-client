@@ -12,6 +12,7 @@ export class BggPlayDtoParser extends BaseDtoParser<BggPlaysDto> {
       page: this.int(this.attr(wrapper, 'page')),
       termsofuse: this.attr(wrapper, 'termsofuse'),
       plays,
+      extras: this.extras(wrapper, ['username', 'userid', 'total', 'page', 'termsofuse'], ['play']),
     };
   }
 

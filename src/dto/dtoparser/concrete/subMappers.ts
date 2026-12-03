@@ -18,7 +18,7 @@ export function mapLink(raw: any) {
   };
 }
 
-export function mapPoll(raw: any): BggPollDto {
+export function mapPoll(raw: any): BggPollDto | undefined {
   const name = attr(raw, 'name') as BggPollDto['name'];
   const title = attr(raw, 'title');
   const totalvotes = int(attr(raw, 'totalvotes'));
@@ -43,14 +43,15 @@ export function mapPoll(raw: any): BggPollDto {
     return { name, title, totalvotes, results };
   }
 
-  // language_dependence
+  if (name !== 'language_dependence') return undefined;
+
   const inner = raw?.results?.result ?? raw?.results;
   const results = toArray(inner).map((r: any) => ({
     level: int(attr(r, 'level')),
     value: attr(r, 'value'),
     numvotes: int(attr(r, 'numvotes')),
   }));
-  return { name: 'language_dependence', title, totalvotes, results };
+  return { name, title, totalvotes, results };
 }
 
 export function mapThingVersion(raw: any): BggThingVersionDto {
