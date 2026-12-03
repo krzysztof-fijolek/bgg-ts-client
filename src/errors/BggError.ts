@@ -55,7 +55,7 @@ export class BggApiError extends Error {
   readonly url: string;
   readonly bodyPreview?: string;
 
-  static [Symbol.hasInstance](v: unknown): v is BggApiError {
+  static [Symbol.hasInstance](v: unknown): boolean {
     return isBranded(this, BggApiError, v, 'BggApiError');
   }
 
@@ -72,7 +72,7 @@ export class BggApiError extends Error {
 export class BggAuthError extends BggApiError {
   readonly reason: 'missing-token' | 'rejected';
 
-  static [Symbol.hasInstance](v: unknown): v is BggAuthError {
+  static [Symbol.hasInstance](v: unknown): boolean {
     return isBranded(this, BggAuthError, v, 'BggAuthError');
   }
 
@@ -91,7 +91,7 @@ export class BggAuthError extends BggApiError {
 }
 
 export class BggBlockedError extends BggApiError {
-  static [Symbol.hasInstance](v: unknown): v is BggBlockedError {
+  static [Symbol.hasInstance](v: unknown): boolean {
     return isBranded(this, BggBlockedError, v, 'BggBlockedError');
   }
 
@@ -111,7 +111,7 @@ export class BggRateLimitError extends BggApiError {
   readonly retryAfterMs: number | undefined;
   readonly attempts: number;
 
-  static [Symbol.hasInstance](v: unknown): v is BggRateLimitError {
+  static [Symbol.hasInstance](v: unknown): boolean {
     return isBranded(this, BggRateLimitError, v, 'BggRateLimitError');
   }
 
@@ -137,7 +137,7 @@ export class BggRateLimitError extends BggApiError {
 export class BggQueuedError extends BggApiError {
   readonly attempts: number;
 
-  static [Symbol.hasInstance](v: unknown): v is BggQueuedError {
+  static [Symbol.hasInstance](v: unknown): boolean {
     return isBranded(this, BggQueuedError, v, 'BggQueuedError');
   }
 
@@ -159,7 +159,7 @@ export class BggParseError extends Error {
   readonly reason: BggParseErrorReason;
   readonly bodyKind?: 'html' | 'text';
 
-  static [Symbol.hasInstance](v: unknown): v is BggParseError {
+  static [Symbol.hasInstance](v: unknown): boolean {
     return isBranded(this, BggParseError, v, 'BggParseError');
   }
 
@@ -187,7 +187,7 @@ export class BggRequestTimeoutError extends Error {
   readonly url: string;
   readonly timeoutMs: number;
 
-  static [Symbol.hasInstance](v: unknown): v is BggRequestTimeoutError {
+  static [Symbol.hasInstance](v: unknown): boolean {
     return isBranded(this, BggRequestTimeoutError, v, 'BggRequestTimeoutError');
   }
 
@@ -204,7 +204,7 @@ export class BggNetworkError extends Error {
   readonly url: string;
   readonly cause: unknown;
 
-  static [Symbol.hasInstance](v: unknown): v is BggNetworkError {
+  static [Symbol.hasInstance](v: unknown): boolean {
     return isBranded(this, BggNetworkError, v, 'BggNetworkError');
   }
 
@@ -222,7 +222,7 @@ export class BggClientError extends Error {
   readonly endpoint: string;
   readonly cause?: Error;
 
-  static [Symbol.hasInstance](v: unknown): v is BggClientError {
+  static [Symbol.hasInstance](v: unknown): boolean {
     return isBranded(this, BggClientError, v, 'BggClientError');
   }
 
@@ -277,7 +277,7 @@ export class BggClientError extends Error {
 }
 
 export class BggValidationError extends BggClientError {
-  static [Symbol.hasInstance](v: unknown): v is BggValidationError {
+  static [Symbol.hasInstance](v: unknown): boolean {
     return isBranded(this, BggValidationError, v, 'BggValidationError');
   }
 
@@ -297,7 +297,7 @@ export class BggAbortError extends BggClientError {
   /** The raw abort reason, which need not be an `Error`. */
   readonly reason: unknown;
 
-  static [Symbol.hasInstance](v: unknown): v is BggAbortError {
+  static [Symbol.hasInstance](v: unknown): boolean {
     return isBranded(this, BggAbortError, v, 'BggAbortError');
   }
 
