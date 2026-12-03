@@ -1,9 +1,9 @@
 import { BggThingClient, BggFamilyClient, BggForumlistClient, BggForumClient, BggThreadClient, BggUserClient, BggGuildClient, BggPlaysClient, BggCollectionClient, BggSearchClient, BggHotClient } from "../client";
-import type { EndpointClient, BatchEndpointClient } from "../client/interface/EndpointClients";
+import type { EndpointClient, BatchEndpointClient, PagedEndpointClient } from "../client/interface/EndpointClients";
 import type { EndpointContext } from "../client/concrete/BaseBggClient";
 import { BggClientOptions } from "../client/dto/BggClientOptions";
 import { BggFamilyDtoParser, BggThingDtoParser, BggForumlistDtoParser, BggForumDtoParser, BggThreadDtoParser, BggUserDtoParser, BggGuildDtoParser, BggPlayDtoParser, BggCollectionDtoParser, BggSearchDtoParser, BggHotDtoParser } from "../dto";
-import type { BggThingDto, BggFamilyDto, BggForumlistDto, BggForumDto, BggThreadDto, BggUserDto, BggGuildDto, BggPlaysDto, BggCollectionDto, BggSearchDto, BggHotDto } from "../dto";
+import type { BggPlayDto, BggForumThreadDto, BggGuildMemberDto, BggThingDto, BggFamilyDto, BggForumlistDto, BggForumDto, BggThreadDto, BggUserDto, BggGuildDto, BggPlaysDto, BggCollectionDto, BggSearchDto, BggHotDto } from "../dto";
 import { IFetcher, TextFetcher, RetryingFetcher, ThrottlingFetcher, CachingFetcher, IntervalLimiter, resolveRetryOptions } from "../fetcher";
 import { MemoryCache } from "../cache";
 import type { Limiter } from "../fetcher";
@@ -21,18 +21,17 @@ import { hasUnsafeHeaderChars, normalizeBaseUrl, unsafeHeaderValueMessage, warnI
  */
 export class BggClient {
 
-    // Typed with the public endpoint interfaces (contract §1.4). plays, guild
-    // and forum move to PagedEndpointClient once iterate/queryAll exist.
+    // Typed with the public endpoint interfaces (contract §1.4).
     readonly thing: BatchEndpointClient<IThingRequest, BggThingDto>;
     readonly family: BatchEndpointClient<IFamilyRequest, BggFamilyDto>;
     readonly forumlist: EndpointClient<IForumlistRequest, BggForumlistDto | undefined>;
-    readonly forum: EndpointClient<IForumRequest, BggForumDto | undefined>;
+    readonly forum: PagedEndpointClient<IForumRequest, BggForumDto | undefined, BggForumThreadDto>;
     readonly thread: EndpointClient<IThreadRequest, BggThreadDto | undefined>;
     readonly user: EndpointClient<IUserRequest, BggUserDto | undefined>;
-    readonly guild: EndpointClient<IGuildRequest, BggGuildDto | undefined>;
-    readonly plays: EndpointClient<IPlaysRequest, BggPlaysDto>;
+    readonly guild: PagedEndpointClient<IGuildRequest, BggGuildDto | undefined, BggGuildMemberDto>;
+    readonly plays: PagedEndpointClient<IPlaysRequest, BggPlaysDto, BggPlayDto>;
     /** @deprecated Use `plays`. The same object. */
-    readonly play: EndpointClient<IPlaysRequest, BggPlaysDto>;
+    readonly play: PagedEndpointClient<IPlaysRequest, BggPlaysDto, BggPlayDto>;
     readonly collection: EndpointClient<ICollectionRequest, BggCollectionDto>;
     readonly search: EndpointClient<ISearchRequest, BggSearchDto>;
     readonly hot: EndpointClient<IHotRequest, BggHotDto[]>;
