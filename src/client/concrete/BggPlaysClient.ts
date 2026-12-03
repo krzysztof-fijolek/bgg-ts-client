@@ -31,11 +31,12 @@ export class BggPlaysClient
             pageSize: PAGE_SIZE,
             fetchPage: (req, page) => this.query({ ...req, page }, callOptions as RequestOptions),
             getItems: (page) => page.plays,
+            itemKey: (item) => item.id,
             getTotal: (page) => page.total,
         }, request, request.page ?? 1, maxPages);
     }
 
-    queryAll(request: IPlaysRequest, options?: IterateOptions): Promise<BggPlayDto[]> {
+    async queryAll(request: IPlaysRequest, options?: IterateOptions): Promise<BggPlayDto[]> {
         return collectAll(this.iterate(request, options));
     }
 }

@@ -31,11 +31,12 @@ export class BggForumClient
             pageSize: PAGE_SIZE,
             fetchPage: (req, page) => this.query({ ...req, page }, callOptions as RequestOptions),
             getItems: (page) => page?.threads ?? [],
+            itemKey: (item) => item.id,
             getTotal: (page) => page?.numthreads,
         }, request, request.page ?? 1, maxPages);
     }
 
-    queryAll(request: IForumRequest, options?: IterateOptions): Promise<BggForumThreadDto[]> {
+    async queryAll(request: IForumRequest, options?: IterateOptions): Promise<BggForumThreadDto[]> {
         return collectAll(this.iterate(request, options));
     }
 }

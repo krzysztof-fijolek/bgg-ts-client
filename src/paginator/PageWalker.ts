@@ -9,6 +9,8 @@ export interface PageSource<TRequest, TPage, TItem> {
     fetchPage(request: TRequest, page: number): Promise<TPage>;
     /** The items on a page; `[]` for a page that does not exist. */
     getItems(page: TPage): TItem[];
+    /** A stable identity of one item; a page whose keys equal the previous page's ends the walk. */
+    itemKey(item: TItem): string | number;
     /** The total the page reports, if any. */
     getTotal(page: TPage): number | undefined;
 }
@@ -23,19 +25,34 @@ export function validateMaxPages(endpoint: string, maxPages: unknown): void {
 
 /**
  * Walks pages sequentially from `startPage`, yielding items in order. Stops
- * after an empty or short page, once the reported total is reached, or after
+ * after an empty or short page, a page repeating the previous one, once the
+ * reported total is reached, or after
  * `maxPages`. The next page is fetched only when the consumer asks for it.
  */
-export async function* walkPages<TRequest, TPage, TItem>(
+export function walkPages<TRequest, TPage, TItem>(
     source: PageSource<TRequest, TPage, TItem>,
     request: TRequest,
     startPage: number,
     maxPages: number | undefined,
 ): AsyncGenerator<TItem, void, undefined> {
     validateMaxPages(source.endpoint, maxPages);
+    return walk(source, request, startPage, maxPages);
+}
+
+async function* walk<TRequest, TPage, TItem>(
+    source: PageSource<TRequest, TPage, TItem>,
+    request: TRequest,
+    startPage: number,
+    maxPages: number | undefined,
+): AsyncGenerator<TItem, void, undefined> {
+    let previous: string | undefined;
     for (let fetched = 0, page = startPage; maxPages === undefined || fetched < maxPages; fetched++, page++) {
         const response = await source.fetchPage(request, page);
         const items = source.getItems(response);
+        // A server that ignores or clamps `page` repeats the last page forever.
+        const identity = JSON.stringify(items.map((item) => source.itemKey(item)));
+        if (identity === previous) return;
+        previous = identity;
         yield* items;
         if (items.length < source.pageSize) return;
         const total = source.getTotal(response);

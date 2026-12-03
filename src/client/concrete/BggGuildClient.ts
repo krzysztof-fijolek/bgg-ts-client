@@ -31,11 +31,12 @@ export class BggGuildClient
             pageSize: PAGE_SIZE,
             fetchPage: (req, page) => this.query({ ...req, members: 1 as const, page }, callOptions as RequestOptions),
             getItems: (page) => page?.members?.users ?? [],
+            itemKey: (item) => item.name,
             getTotal: (page) => page?.members?.count,
         }, request, request.page ?? 1, maxPages);
     }
 
-    queryAll(request: IGuildRequest, options?: IterateOptions): Promise<BggGuildMemberDto[]> {
+    async queryAll(request: IGuildRequest, options?: IterateOptions): Promise<BggGuildMemberDto[]> {
         return collectAll(this.iterate(request, options));
     }
 }

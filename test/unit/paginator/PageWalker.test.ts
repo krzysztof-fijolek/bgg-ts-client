@@ -173,3 +173,39 @@ describe('forum.iterate', () => {
         expect(await make(fetch).forum.queryAll({ id: 999 })).toEqual([]);
     });
 });
+
+describe('hard stop', () => {
+    const same = (body: string) => jest.fn(async (_url: string) => response({ body }));
+
+    it('undefined total + the same full page forever: yields that page once and ends', async () => {
+        const body = playsPage(1, 100, 0, 1).replace(' total="0"', '');
+        const fetch = same(body);
+        const all = await make(fetch).plays.queryAll({ username: 'u' });
+        expect(all).toHaveLength(100);
+        expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('overstated total + repeated pages ends', async () => {
+        const fetch = same(forumPage(1, 50, 100000));
+        expect(await make(fetch).forum.queryAll({ id: 19 })).toHaveLength(50);
+        expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('overstated guild count + repeated pages ends', async () => {
+        const fetch = same(guildPage(1, 25, 100000, 1));
+        expect(await make(fetch).guild.queryAll({ id: 1 })).toHaveLength(25);
+    });
+
+    it('compares the whole id list, not the first item', async () => {
+        const mixed = playsPage(1, 100, 0, 1).replace(' total="0"', '');
+        const second = mixed.replace('id="100"', 'id="999"');
+        const fetch = paged({ 1: mixed, 2: second, 3: playsPage(1000, 5, 0, 3) });
+        expect(await make(fetch).plays.queryAll({ username: 'u' })).toHaveLength(205);
+    });
+
+    it('maxPages is validated at the iterate() call, before any fetch', () => {
+        const fetch = paged({});
+        expect(() => make(fetch).plays.iterate({ username: 'u' }, { maxPages: 0 })).toThrow(BggValidationError);
+        expect(fetch).not.toHaveBeenCalled();
+    });
+});
