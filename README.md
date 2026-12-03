@@ -610,7 +610,7 @@ await bgg.thing.queryWithProgress({ id: ids }, { limit: 50 }, onPage); // limit 
 
 ### Invalid requests reject before any HTTP call
 
-A missing required field, an id that is not a positive integer, an empty id array, an empty `query` / `name` / `username`, or a `plays` request with neither `username` nor `id`.
+A request that is not an object, a missing required field, an id that is not a positive safe integer, an id array on an endpoint that takes one id (`forumlist`, `forum`, `thread`, `guild`, `plays`), an empty id array, an empty or whitespace-only `query` / `name` / `username`, a `plays` request with neither `username` nor `id`, or a string with an unpaired UTF-16 surrogate. An empty array in any other field (`type: []`) is left out of the URL, like `undefined`.
 
 ```ts
 // 0.x: sent to BGG. 1.0: rejects with kind 'validation'; nothing is sent.

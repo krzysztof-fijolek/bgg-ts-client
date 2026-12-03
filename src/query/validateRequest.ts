@@ -1,18 +1,44 @@
 import { BggValidationError } from "../errors";
 import { MAX_TIMER_MS } from "../constants";
 
+/** Endpoints whose `id` is required. */
 const ID_ENDPOINTS = new Set(['thing', 'family', 'forumlist', 'forum', 'thread', 'guild']);
 
-const isPositiveInt = (value: unknown): boolean =>
-    typeof value === 'number' && Number.isInteger(value) && value > 0;
+/** Endpoints that accept an id array (contract §1.7); every other `id` is one number. */
+const ID_ARRAY_ENDPOINTS = new Set(['thing', 'family', 'collection']);
 
-/** A positive integer, or a non-empty array of them. */
-const isValidId = (value: unknown): boolean =>
-    Array.isArray(value) ? value.length > 0 && value.every(isPositiveInt) : isPositiveInt(value);
+/** A safe integer: a larger one is sent as `1e+21`. */
+const isPositiveInt = (value: unknown): boolean =>
+    typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+
+/** A positive integer, or (where allowed) a non-empty array of them. */
+const isValidId = (value: unknown, allowArray: boolean): boolean =>
+    Array.isArray(value)
+        ? allowArray && value.length > 0 && value.every(isPositiveInt)
+        : isPositiveInt(value);
 
 const isPresent = (value: unknown): boolean => value !== undefined && value !== null;
 
-const isNonEmptyString = (value: unknown): boolean => typeof value === 'string' && value !== '';
+/** Whitespace-only counts as empty: BGG cannot answer it. */
+const isNonEmptyString = (value: unknown): boolean => typeof value === 'string' && value.trim() !== '';
+
+/**
+ * True when `s` holds a UTF-16 surrogate without its pair: `encodeURIComponent`
+ * throws on it. A loop, not a lookbehind regex, which older Safari cannot parse.
+ */
+function hasUnpairedSurrogate(s: string): boolean {
+    for (let i = 0; i < s.length; i++) {
+        const code = s.charCodeAt(i);
+        if (code >= 0xd800 && code <= 0xdbff) {
+            const next = s.charCodeAt(i + 1);
+            if (next >= 0xdc00 && next <= 0xdfff) i++;
+            else return true;
+        } else if (code >= 0xdc00 && code <= 0xdfff) {
+            return true;
+        }
+    }
+    return false;
+}
 
 /**
  * Per-call options (RequestOptions, and the RequestOptions part of
@@ -46,9 +72,21 @@ export function validateRequestOptions(endpoint: string, options: unknown): void
  */
 export function validateRequest(endpoint: string, request: Record<string, unknown>): void {
     const fail = (message: string): never => { throw new BggValidationError(endpoint, message); };
+    if (typeof request !== 'object' || request === null || Array.isArray(request)) fail('request must be an object');
+    const allowArray = ID_ARRAY_ENDPOINTS.has(endpoint);
     const checkId = (): void => {
-        if (!isValidId(request.id)) fail('id must be a positive integer or a non-empty array of positive integers');
+        if (!isValidId(request.id, allowArray)) {
+            fail(allowArray
+                ? 'id must be a positive integer or a non-empty array of positive integers'
+                : 'id must be a positive integer (this endpoint takes one id)');
+        }
     };
+    for (const [key, value] of Object.entries(request)) {
+        const strings = Array.isArray(value) ? value : [value];
+        if (strings.some((s) => typeof s === 'string' && hasUnpairedSurrogate(s))) {
+            fail(`${key} contains an unpaired UTF-16 surrogate`);
+        }
+    }
 
     if (ID_ENDPOINTS.has(endpoint)) {
         if (!isPresent(request.id)) fail('id is required');

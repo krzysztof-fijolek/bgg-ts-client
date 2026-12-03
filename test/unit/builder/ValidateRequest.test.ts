@@ -27,9 +27,11 @@ describe('validateRequest', () => {
             rejects(endpoint, { id: [] });
             rejects(endpoint, { id: [1, 0] });
         });
-        it('accepts a positive integer or a non-empty array', () => {
+        it('accepts a positive integer (and a non-empty array where the endpoint takes several ids)', () => {
             expect(() => validateRequest(endpoint, { id: 5 })).not.toThrow();
-            expect(() => validateRequest(endpoint, { id: [1, 2] })).not.toThrow();
+            if (endpoint === 'thing' || endpoint === 'family') {
+                expect(() => validateRequest(endpoint, { id: [1, 2] })).not.toThrow();
+            }
         });
     });
 
@@ -136,5 +138,79 @@ describe('client-level validation', () => {
         const fetch = mockFetch();
         await build(fetch).search.query({ query: 'Ticket & Ride' });
         expect(String(fetch.mock.calls[0][0])).toContain('query=Ticket%20%26%20Ride');
+    });
+});
+
+describe('tightened before 1.0 (final review)', () => {
+    it.each(['forumlist', 'forum', 'thread', 'guild', 'plays'])('%s takes one id: an id array is rejected', (endpoint) => {
+        rejects(endpoint, { id: [1, 2] });
+        rejects(endpoint, { id: [1] });
+        expect(() => validateRequest(endpoint, { id: 1 })).not.toThrow();
+    });
+
+    it.each(['thing', 'family', 'collection'])('%s still accepts an id array', (endpoint) => {
+        expect(() => validateRequest(endpoint, { username: 'u', id: [1, 2] })).not.toThrow();
+    });
+
+    it.each(['thing', 'forum', 'collection', 'plays'])('%s rejects an id beyond Number.MAX_SAFE_INTEGER (sent as 1e+21)', (endpoint) => {
+        rejects(endpoint, { username: 'u', id: 1e21 });
+        rejects(endpoint, { username: 'u', id: Number.MAX_SAFE_INTEGER + 1 });
+    });
+
+    it('rejects a whitespace-only name or username', () => {
+        rejects('user', { name: '   ' });
+        rejects('collection', { username: ' ' });
+        rejects('plays', { username: '\t' });
+        expect(() => validateRequest('user', { name: ' a ' })).not.toThrow();
+    });
+
+    it.each([
+        ['thing', { id: 1, type: 'boardgame\uD800' }],
+        ['search', { query: 'x\uDC00y' }],
+        ['user', { name: '\uD83D' }],
+        ['collection', { username: 'u', subtype: ['boardgame', '\uDFFF'] }],
+    ])('%s rejects a string with an unpaired surrogate (encodeURIComponent would throw)', (endpoint, request) => {
+        rejects(endpoint, request as Record<string, unknown>);
+    });
+
+    it('accepts paired surrogates (emoji)', () => {
+        expect(() => validateRequest('search', { query: 'dice 🎲' })).not.toThrow();
+    });
+
+    it.each([undefined, null, 'id=1', 5, [1]])('rejects a request that is not an object: %p', (request) => {
+        rejects('thing', request as unknown as Record<string, unknown>);
+        rejects('hot', request as unknown as Record<string, unknown>);
+    });
+});
+
+describe('client calls with JS-level mistakes stay inside the envelope', () => {
+    const build = (fetch = mockFetch()) => BggClient.Create({ fetch, apiKey: 'k', timeoutMs: 0, throttle: false });
+
+    it('query(undefined) rejects with kind validation', async () => {
+        const fetch = mockFetch();
+        const client = build(fetch);
+        for (const call of [
+            () => client.thing.query(undefined as any),
+            () => client.hot.query(undefined as any),
+            () => client.plays.query(undefined as any),
+            () => client.thing.queryWithProgress(undefined as any),
+        ]) {
+            const err = await rejectionOf<BggValidationError>(call());
+            expect(err).toBeInstanceOf(BggValidationError);
+        }
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('iterate(undefined) throws BggValidationError, and queryAll(undefined) rejects with it', async () => {
+        const client = build();
+        for (const paged of [client.plays, client.guild, client.forum]) {
+            expect(() => paged.iterate(undefined as any)).toThrow(BggValidationError);
+            await expect(paged.queryAll(undefined as any)).rejects.toBeInstanceOf(BggValidationError);
+        }
+    });
+
+    it('a lone surrogate in search rejects with kind validation, not unknown', async () => {
+        const err = await rejectionOf<BggValidationError>(build().search.query({ query: 'a\uD800' }));
+        expect(err.kind).toBe('validation');
     });
 });

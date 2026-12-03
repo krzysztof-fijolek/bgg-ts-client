@@ -8,7 +8,11 @@ const encode = (value: unknown): string =>
 export class GenericQueryBuilder<T extends object> implements IQueryBuilder<T> {
     build(parameter: any): string {
       return Object.keys(parameter)
-        .filter(property => parameter[property] !== null && parameter[property] !== undefined)
+        // An empty array is dropped like undefined, rather than sent as `key=`.
+        .filter(property => {
+            const value = parameter[property];
+            return value !== null && value !== undefined && !(Array.isArray(value) && value.length === 0);
+        })
         .map(property => `${property}=${encode(parameter[property])}`)
         .join("&");
     }

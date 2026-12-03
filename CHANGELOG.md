@@ -77,9 +77,13 @@ code, plus a snippet that restores the 0.x defaults.
     family 1), and `limit` defaults to it.
     *Migration:* none; a larger `limit` is capped.
 16. **Structurally invalid requests reject with `BggValidationError`** before any
-    HTTP call: a missing required field, an id that is not a positive integer,
-    an empty id array, an empty `query`/`name`/`username`, a `plays` request with
-    neither `username` nor `id`.
+    HTTP call: a request that is not an object, a missing required field, an id
+    that is not a positive safe integer, an id array on an endpoint that takes
+    one id (`forumlist`, `forum`, `thread`, `guild`, `plays`), an empty id
+    array, an empty or whitespace-only `query`/`name`/`username`, a `plays`
+    request with neither `username` nor `id`, and a string with an unpaired
+    UTF-16 surrogate. An empty non-id array (`type: []`) is dropped, like
+    `undefined`.
     *Migration:* handle `kind 'validation'`.
 17. **Auth errors.** On a BGG host, a call with no `apiKey` rejects with
     `kind 'auth'` (`BggAuthError`, `reason 'missing-token'`) before any network

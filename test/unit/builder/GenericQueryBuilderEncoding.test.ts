@@ -20,3 +20,11 @@ describe('GenericQueryBuilder encoding', () => {
         expect(builder.build({ a: undefined, b: null, c: 0, d: 'x' })).toBe('c=0&d=x');
     });
 });
+
+describe('empty arrays', () => {
+    it('drops an empty non-id array instead of sending key=', () => {
+        const { GenericQueryBuilder } = require('../../../src/query/concrete/GenericQueryBuilder');
+        const url = new GenericQueryBuilder().build({ id: 1, type: [], stats: 1 });
+        expect(url).toBe('id=1&stats=1');
+    });
+});
