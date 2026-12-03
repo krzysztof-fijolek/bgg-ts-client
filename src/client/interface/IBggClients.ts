@@ -11,7 +11,7 @@ import {
 
 export type IBggThingClient = IBggClient<IThingRequest, BggThingDto[]> & IProgressCapability<IThingRequest, BggThingDto[]>;
 export type IBggFamilyClient = IBggClient<IFamilyRequest, BggFamilyDto[]> & IProgressCapability<IFamilyRequest, BggFamilyDto[]>;
-export type IBggForumlistClient = IBggClient<IForumlistRequest, BggForumlistDto[]> & IProgressCapability<IForumlistRequest, BggForumlistDto[]>;
+export type IBggForumlistClient = IBggClient<IForumlistRequest, BggForumlistDto[]>;
 export type IBggForumClient = IBggClient<IForumRequest, BggForumDto[]>;
 export type IBggThreadClient = IBggClient<IThreadRequest, BggThreadDto[]>;
 export type IBggUserClient = IBggClient<IUserRequest, BggUserDto[]>;

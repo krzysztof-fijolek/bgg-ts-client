@@ -33,7 +33,7 @@ export type { BggErrorKind, BggParseErrorReason } from "./errors";
 
 // Options accepted by BggClient.Create.
 export type { BggClientOptions } from "./client/dto/BggClientOptions";
-export type { QueryOptions, PaginationRequestDto, ProgressResponseDto, RequestOptions } from "./client/dto";
+export type { QueryOptions, PaginationRequestDto, ProgressResponseDto, RequestOptions, ProgressOptions } from "./client/dto";
 
 // Public endpoint interfaces that type BggClient's properties.
 export type { EndpointClient, BatchEndpointClient, PagedEndpointClient } from "./client/interface";

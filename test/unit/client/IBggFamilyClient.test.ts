@@ -62,22 +62,12 @@ describe('IBggFamilyClient', () => {
         expect((error as BggClientError).endpoint).toBe('family');
     });
 
-    test('queryWithProgress() should invoke the function progressHandler once per page', async () => {
+    test('queryWithProgress() should invoke the onProgress callback once per page', async () => {
         let count = 0;
         await familyClient.queryWithProgress({ id: [1, 2, 3] }, { limit: 1 }, (_p) => {
             count++;
         });
         expect(count).toBe(3);
-    });
-
-    test('queryWithProgress() should invoke the instance progressHandler once per page', async () => {
-        let count = 0;
-        familyClient.progressHandler = (_p) => {
-            count++;
-        };
-        await familyClient.queryWithProgress({ id: [1, 2, 3] }, { limit: 1 });
-        expect(count).toBe(3);
-        familyClient.progressHandler = undefined;
     });
 
     test('queryWithProgress() should pass current/total/data shape to handler', async () => {
@@ -89,19 +79,5 @@ describe('IBggFamilyClient', () => {
             { current: 1, total: 2, dataLen: 0 },
             { current: 2, total: 2, dataLen: 0 },
         ]);
-    });
-
-    test('queryWithProgress() should invoke both handlers when both are configured', async () => {
-        let paramCount = 0;
-        let instanceCount = 0;
-        familyClient.progressHandler = (_p) => {
-            instanceCount++;
-        };
-        await familyClient.queryWithProgress({ id: [1, 2] }, { limit: 1 }, (_p) => {
-            paramCount++;
-        });
-        expect(paramCount).toBe(2);
-        expect(instanceCount).toBe(2);
-        familyClient.progressHandler = undefined;
     });
 });

@@ -1,6 +1,6 @@
-import { QueryOptions, ProgressResponseDto } from "../dto";
+import type { ProgressOptions } from "../dto/RequestOptions";
+import type { ProgressResponseDto } from "../dto/PaginationDto";
 
 export interface IProgressCapability<T extends object, TResponse> {
-    progressHandler?: (progress: ProgressResponseDto<TResponse>) => void;
-    queryWithProgress(request: T, progressOptions?: QueryOptions, progressHandler?: (progress: ProgressResponseDto<TResponse>) => void): Promise<void>;
+    queryWithProgress(request: T, options?: ProgressOptions, onProgress?: (progress: ProgressResponseDto<TResponse>) => void): Promise<void>;
 }

@@ -4,8 +4,8 @@ import { IRequestPaginator } from "../../paginator";
 import { IQueryBuilder } from "../../query";
 import { IRequest } from "../../request";
 import { IResponseParser } from "../../responseparser";
-import { ProgressResponseDto, QueryOptions } from "../dto";
-import type { RequestOptions } from "../dto/RequestOptions";
+import type { ProgressResponseDto } from "../dto/PaginationDto";
+import type { ProgressOptions, RequestOptions } from "../dto/RequestOptions";
 import { BaseBggClient, EndpointContext } from "./BaseBggClient";
 
 export abstract class PaginatedBggClient<TRequest extends IRequest, TItem>
@@ -13,7 +13,6 @@ export abstract class PaginatedBggClient<TRequest extends IRequest, TItem>
 
     readonly paginator: IRequestPaginator;
     protected readonly queryLimit: number;
-    progressHandler?: (progress: ProgressResponseDto<TItem[]>) => void;
 
     constructor(
         endpointName: string,
@@ -53,26 +52,20 @@ export abstract class PaginatedBggClient<TRequest extends IRequest, TItem>
 
     async queryWithProgress(
         request: TRequest,
-        progressOptions?: QueryOptions,
-        progressHandler?: (progress: ProgressResponseDto<TItem[]>) => void
+        options?: ProgressOptions,
+        onProgress?: (progress: ProgressResponseDto<TItem[]>) => void
     ): Promise<void> {
-        // Wrapped like query(): the README documents a single error contract for
-        // the client, so this path must not leak a bare BggApiError either.
-        // Per-call RequestOptions reach queryWithProgress with ProgressOptions (Task 4b).
-        const callOptions: RequestOptions = {};
-        return this.guard(async () => {
+        const callOptions: ProgressOptions = options ?? {};
+        // Only the request work runs inside guard, like query(). onProgress runs
+        // outside it: whatever the caller's callback throws must reach the
+        // caller unchanged, and it stops paging.
+        const pages = await this.guard(async () => {
             this.validate(request);
-            const pages = this.paginator.paginate<TRequest>(request, progressOptions?.limit);
-            for (const page of pages) {
-                const data = await this.internalQuery(page.request, callOptions);
-                const progress: ProgressResponseDto<TItem[]> = {
-                    current: page.current,
-                    total: page.total,
-                    data,
-                };
-                progressHandler?.(progress);
-                this.progressHandler?.(progress);
-            }
+            return this.paginator.paginate<TRequest>(request, callOptions.limit ?? this.queryLimit);
         }, callOptions);
+        for (const page of pages) {
+            const data = await this.guard(() => this.internalQuery(page.request, callOptions), callOptions);
+            onProgress?.({ current: page.current, total: page.total, data });
+        }
     }
 }

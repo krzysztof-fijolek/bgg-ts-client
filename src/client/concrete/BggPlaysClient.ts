@@ -6,7 +6,7 @@ import { IResponseParser } from "../../responseparser";
 import { IBggPlaysClient } from "../interface";
 import { BaseBggClient, EndpointContext } from "./BaseBggClient";
 
-export class BggPlayClient
+export class BggPlaysClient
     extends BaseBggClient<IPlaysRequest, BggPlaysDto>
     implements IBggPlaysClient {
     constructor(

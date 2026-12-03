@@ -11,7 +11,7 @@ describe('BggClient', () => {
 
         const instance = BggClient.Create({ fetch, apiKey: 'DUMMY_KEY' });
 
-        const clients = ['thing', 'family', 'forumlist', 'forum', 'thread', 'user', 'guild', 'play', 'collection', 'search', 'hot'];
+        const clients = ['thing', 'family', 'forumlist', 'forum', 'thread', 'user', 'guild', 'plays', 'play', 'collection', 'search', 'hot'];
 
         for (const [key] of Object.entries(instance)) {
             expect(clients.includes(key)).toBe(true);

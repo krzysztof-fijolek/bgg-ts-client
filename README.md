@@ -7,7 +7,7 @@ A fully typed TypeScript client for the official [BoardGameGeek XML API v2](http
 > This project began as a fork of [boardgamegeekclient](https://github.com/LearningProcesss/boardgamegeekjsclient) by [learningprocesss](https://github.com/LearningProcesss). It is now developed and maintained independently.
 
 - **Typed end to end** — every request parameter and every response field.
-- **All 11 endpoints** — thing, family, forumlist, forum, thread, user, guild, play, collection, search, hot.
+- **All 11 endpoints** — thing, family, forumlist, forum, thread, user, guild, plays, collection, search, hot.
 - **Resilient** — automatic retry with backoff for BGG's queueing (202), rate limits (429/503), server errors, and network failures.
 - **Structured errors** — a typed error hierarchy instead of opaque strings.
 - **Runs anywhere** — Node (CJS + ESM), bundlers, and browsers via a proxy.
@@ -219,7 +219,7 @@ Call an endpoint through its client property. Every client exposes `query(reques
 | `client.thread` | `BggThreadDto[]` | no | A single thread's articles. |
 | `client.user` | `BggUserDto[]` | no | Public profile by username. |
 | `client.guild` | `BggGuildDto[]` | no | A single guild, optionally with members. |
-| `client.play` | `BggPlaysDto` | no | Wrapper; plays live on `.plays`. |
+| `client.plays` | `BggPlaysDto` | no | Wrapper; plays live on `.plays`. (`client.play` is a deprecated alias.) |
 | `client.collection` | `BggCollectionDto` | no | Wrapper; items live on `.items`. |
 | `client.search` | `BggSearchDto` | no | Wrapper; results live on `.items`. |
 | `client.hot` | `BggHotDto[]` | no | The current hotness list. |
@@ -288,7 +288,7 @@ const guilds = await client.guild.query({ id: 1303, members: 1, sort: 'date', pa
 ### play
 
 ```ts
-const response = await client.play.query({ username: 'mattiabanned' });
+const response = await client.plays.query({ username: 'mattiabanned' });
 // wrapper metadata: username, userid, total, page, termsofuse
 for (const play of response.plays) {
   console.log(play.date, play.players.length);
@@ -344,12 +344,7 @@ await client.thing.queryWithProgress(
 );
 ```
 
-The handler may also be registered on the client instead of passed per call:
-
-```ts
-client.thing.progressHandler = ({ current, total }) => console.log(current, total);
-await client.thing.queryWithProgress({ id: [/* … */] }, { limit: 10 });
-```
+`onProgress` runs outside the client's error handling: anything it throws rejects the call unchanged and stops paging. The options are `ProgressOptions`: `limit` plus any per-call `RequestOptions` (`apiKey`, `signal`, ...). `forumlist` has `query` only.
 
 ## Retry policy
 

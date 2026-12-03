@@ -1,4 +1,4 @@
-import { BggThingClient, BggFamilyClient, BggForumlistClient, BggForumClient, BggThreadClient, BggUserClient, BggGuildClient, BggPlayClient, BggCollectionClient, BggSearchClient, BggHotClient, IProgressCapability } from "../client";
+import { BggThingClient, BggFamilyClient, BggForumlistClient, BggForumClient, BggThreadClient, BggUserClient, BggGuildClient, BggPlaysClient, BggCollectionClient, BggSearchClient, BggHotClient, IProgressCapability } from "../client";
 import type { EndpointClient } from "../client/interface/EndpointClients";
 import type { EndpointContext } from "../client/concrete/BaseBggClient";
 import { BggClientOptions } from "../client/dto/BggClientOptions";
@@ -18,15 +18,17 @@ import { hasUnsafeHeaderChars, normalizeBaseUrl, unsafeHeaderValueMessage, warnI
  */
 export class BggClient {
 
-    // Typed with the public endpoint interfaces. thing, family and forumlist
-    // keep their 0.x progress API until it moves to BatchEndpointClient.
+    // Typed with the public endpoint interfaces. thing and family keep the
+    // array shape until Task 4c moves them to BatchEndpointClient.
     readonly thing: EndpointClient<IThingRequest, BggThingDto[]> & IProgressCapability<IThingRequest, BggThingDto[]>;
     readonly family: EndpointClient<IFamilyRequest, BggFamilyDto[]> & IProgressCapability<IFamilyRequest, BggFamilyDto[]>;
-    readonly forumlist: EndpointClient<IForumlistRequest, BggForumlistDto[]> & IProgressCapability<IForumlistRequest, BggForumlistDto[]>;
+    readonly forumlist: EndpointClient<IForumlistRequest, BggForumlistDto[]>;
     readonly forum: EndpointClient<IForumRequest, BggForumDto[]>;
     readonly thread: EndpointClient<IThreadRequest, BggThreadDto[]>;
     readonly user: EndpointClient<IUserRequest, BggUserDto[]>;
     readonly guild: EndpointClient<IGuildRequest, BggGuildDto[]>;
+    readonly plays: EndpointClient<IPlaysRequest, BggPlaysDto>;
+    /** @deprecated Use `plays`. The same object. */
     readonly play: EndpointClient<IPlaysRequest, BggPlaysDto>;
     readonly collection: EndpointClient<ICollectionRequest, BggCollectionDto>;
     readonly search: EndpointClient<ISearchRequest, BggSearchDto>;
@@ -56,12 +58,13 @@ export class BggClient {
 
         this.thing = new BggThingClient(new GenericQueryBuilder<IThingRequest>(), fetcher, responseParser, new BggThingDtoParser(), paginator, context);
         this.family = new BggFamilyClient(new GenericQueryBuilder<IFamilyRequest>(), fetcher, responseParser, new BggFamilyDtoParser(), paginator, context);
-        this.forumlist = new BggForumlistClient(new GenericQueryBuilder<IForumlistRequest>(), fetcher, responseParser, new BggForumlistDtoParser(), paginator, context);
+        this.forumlist = new BggForumlistClient(new GenericQueryBuilder<IForumlistRequest>(), fetcher, responseParser, new BggForumlistDtoParser(), context);
         this.forum = new BggForumClient(new GenericQueryBuilder<IForumRequest>(), fetcher, responseParser, new BggForumDtoParser(), context);
         this.thread = new BggThreadClient(new GenericQueryBuilder<IThreadRequest>(), fetcher, responseParser, new BggThreadDtoParser(), context);
         this.user = new BggUserClient(new GenericQueryBuilder<IUserRequest>(), fetcher, responseParser, new BggUserDtoParser(), context);
         this.guild = new BggGuildClient(new GenericQueryBuilder<IGuildRequest>(), fetcher, responseParser, new BggGuildDtoParser(), context);
-        this.play = new BggPlayClient(new GenericQueryBuilder<IPlaysRequest>(), fetcher, responseParser, new BggPlayDtoParser(), context);
+        this.plays = new BggPlaysClient(new GenericQueryBuilder<IPlaysRequest>(), fetcher, responseParser, new BggPlayDtoParser(), context);
+        this.play = this.plays;
         this.collection = new BggCollectionClient(new GenericQueryBuilder<ICollectionRequest>(), fetcher, responseParser, new BggCollectionDtoParser(), context);
         this.search = new BggSearchClient(new GenericQueryBuilder<ISearchRequest>(), fetcher, responseParser, new BggSearchDtoParser(), context);
         this.hot = new BggHotClient(new GenericQueryBuilder<IHotRequest>(), fetcher, responseParser, new BggHotDtoParser(), context);

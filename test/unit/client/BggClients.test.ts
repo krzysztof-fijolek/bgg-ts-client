@@ -5,7 +5,7 @@ import {
     BggThreadClient,
     BggUserClient,
     BggGuildClient,
-    BggPlayClient,
+    BggPlaysClient,
     BggCollectionClient,
 } from '../../../src/client';
 import {
@@ -287,7 +287,7 @@ describe('BggClients', () => {
 
     describe('IBggPlaysClient', () => {
         const dtoParserMock = BggPlayDtoParser as jest.MockedClass<typeof BggPlayDtoParser>;
-        const playClient = new BggPlayClient(
+        const playClient = new BggPlaysClient(
             new GenericQueryBuilder<IPlaysRequest>(),
             textFetcherMock.prototype,
             xmlResponseParserMock.prototype,
