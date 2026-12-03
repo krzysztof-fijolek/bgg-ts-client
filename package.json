@@ -65,7 +65,7 @@
     "build:ts:esm": "tsc -p tsconfig.esm.json --outdir dist/esm",
     "build:ts:post": "node scripts/fix-esm-imports.js && node scripts/verify-exports.js",
     "test": "jest --verbose",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.scripts.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.scripts.json --noEmit && tsc -p tsconfig.typetest.json",
     "verify:exports": "node scripts/verify-exports.js",
     "verify:pack": "node scripts/verify-pack.js",
     "audit:bgg": "ts-node --transpile-only --project tsconfig.scripts.json scripts/audit/index.ts",

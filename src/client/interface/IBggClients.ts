@@ -6,7 +6,7 @@ import {
 } from "../../dto";
 import {
   IThingRequest, IFamilyRequest, IForumlistRequest, IForumRequest, IThreadRequest,
-  IUserRequest, IGuildRequest, IPlaysRequest, ICollectionRequest, ISearchRequest, IHotItemsRequest,
+  IUserRequest, IGuildRequest, IPlaysRequest, ICollectionRequest, ISearchRequest, IHotRequest,
 } from '../../request';
 
 export type IBggThingClient = IBggClient<IThingRequest, BggThingDto[]> & IProgressCapability<IThingRequest, BggThingDto[]>;
@@ -19,4 +19,4 @@ export type IBggGuildClient = IBggClient<IGuildRequest, BggGuildDto[]>;
 export type IBggPlaysClient = IBggClient<IPlaysRequest, BggPlaysDto>;
 export type IBggCollectionClient = IBggClient<ICollectionRequest, BggCollectionDto>;
 export type IBggSearchClient = IBggClient<ISearchRequest, BggSearchDto>;
-export type IBggHotClient = IBggClient<IHotItemsRequest, BggHotDto[]>;
+export type IBggHotClient = IBggClient<IHotRequest, BggHotDto[]>;

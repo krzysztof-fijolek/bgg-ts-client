@@ -1,10 +1,9 @@
-import { IRequest } from "../../request";
 import { IQueryBuilder } from "../../query/interface";
 import { IFetcher } from "../../fetcher";
 import { IResponseParser } from "../../responseparser";
 import { IDtoParser } from "../../dto";
 
-export interface IBggClient<T extends IRequest, TResponse> {
+export interface IBggClient<T extends object, TResponse> {
     readonly resource: string;
     readonly builder: IQueryBuilder<T>;
     readonly fetcher: IFetcher<string, string>;

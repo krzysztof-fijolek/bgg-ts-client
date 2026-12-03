@@ -1,1 +1,4 @@
-export type DomainTypes = | 'boardgame' | 'rpg' | 'videogame';
+export type DomainType = | 'boardgame' | 'rpg' | 'videogame';
+
+/** @deprecated Use {@link DomainType}. */
+export type DomainTypes = DomainType;

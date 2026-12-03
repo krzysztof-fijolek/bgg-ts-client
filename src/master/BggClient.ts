@@ -5,7 +5,7 @@ import { IFetcher, TextFetcher, RetryingFetcher, resolveRetryOptions } from "../
 import type { RetryOptions } from "../fetcher";
 import { IRequestPaginator, RequestPaginator } from "../paginator";
 import { GenericQueryBuilder } from "../query";
-import { IFamilyRequest, IForumlistRequest, IThingRequest, IForumRequest, IThreadRequest, IUserRequest, IGuildRequest, IPlaysRequest, ICollectionRequest, ISearchRequest, IHotItemsRequest } from "../request";
+import { IFamilyRequest, IForumlistRequest, IThingRequest, IForumRequest, IThreadRequest, IUserRequest, IGuildRequest, IPlaysRequest, ICollectionRequest, ISearchRequest, IHotRequest } from "../request";
 import { IResponseParser, XmlResponseParser } from "../responseparser";
 import { normalizeBaseUrl, warnIfInsecureBaseUrl } from "../constants";
 
@@ -54,7 +54,7 @@ export class BggClient {
         this.play = new BggPlayClient(new GenericQueryBuilder<IPlaysRequest>(), fetcher, responseParser, new BggPlayDtoParser());
         this.collection = new BggCollectionClient(new GenericQueryBuilder<ICollectionRequest>(), fetcher, responseParser, new BggCollectionDtoParser());
         this.search = new BggSearchClient(new GenericQueryBuilder<ISearchRequest>(), fetcher, responseParser, new BggSearchDtoParser());
-        this.hot = new BggHotClient(new GenericQueryBuilder<IHotItemsRequest>(), fetcher, responseParser, new BggHotDtoParser());
+        this.hot = new BggHotClient(new GenericQueryBuilder<IHotRequest>(), fetcher, responseParser, new BggHotDtoParser());
     }
 
     private static assertValid(options: BggClientOptions): void {

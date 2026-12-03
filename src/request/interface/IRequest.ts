@@ -1,5 +1,6 @@
-import { DomainTypes, FamilyType, ForumlistType, GuildSortType, ParameterOneOrZero, PlaysSubtype, PlaysType, Range, ThingType, HotTypes } from "../../bgg-database-types";
+import { DomainType, FamilyType, ForumlistType, GuildSortType, ParameterOneOrZero, PlaysSubtype, PlaysType, ThingType, HotType } from "../../bgg-database-types";
 
+/** @internal Id-bearing base; endpoint-specific requests that have no `id` do not extend it. */
 export interface IRequest {
 
     /**
@@ -140,7 +141,7 @@ export interface IThreadRequest extends IRequest {
     count?: number;
 }
 
-export interface IUserRequest extends IRequest {
+export interface IUserRequest {
     /**
     * @type {string}
     * @description Specifies the user name (only one user is requestable at a time).
@@ -177,11 +178,11 @@ export interface IUserRequest extends IRequest {
     top?: ParameterOneOrZero;
 
     /**
-     * @type {DomainTypes}
+     * @type {DomainType}
      * @description Controls the domain for the users hot 10 and top 10 lists. The DOMAIN default is boardgame.
      * @memberof IUserRequest
      */
-    domain?: DomainTypes;
+    domain?: DomainType;
 
     /**
      * @type {number}
@@ -216,7 +217,7 @@ export interface IGuildRequest extends IRequest {
     page?: number;
 }
 
-export interface IPlaysRequest extends IRequest {
+export interface IPlaysRequest {
 
     /**
      * @type {number}
@@ -268,14 +269,14 @@ export interface IPlaysRequest extends IRequest {
     page?: number;
 }
 
-export interface ICollectionRequest extends IRequest {
+export interface ICollectionRequest {
 
     /**
      * @type {string}
      * @memberof ICollectionRequest
      * @description Name of the user to request the collection for.
      */
-    username?: string;
+    username: string;
     /**
      * @description Returns version info for each item in your collection.
      * @type {ParameterOneOrZero}
@@ -299,10 +300,10 @@ export interface ICollectionRequest extends IRequest {
 
     /**
      * @description Filter collection to specifically listed item(s). NNN may be a comma-delimited list of item ids.
-     * @type {number}
+     * @type {(number | number[])}
      * @memberof ICollectionRequest
      */
-    id?: number;
+    id?: number | number[];
 
     /**
      * @description Returns more abbreviated results.
@@ -369,10 +370,10 @@ export interface ICollectionRequest extends IRequest {
 
     /**
      * @description Filter for wishlist priority. Returns only items of the specified priority.
-     * @type {Range<1, 5>}
+     * @type {1 | 2 | 3 | 4 | 5}
      * @memberof ICollectionRequest
      */
-    wishlistpriority?: Range<1, 6>;
+    wishlistpriority?: 1 | 2 | 3 | 4 | 5;
 
     /**
      * @description Filter for pre-ordered games Returns only items of the specified priority. Set to 0 to exclude these items so marked. Set to 1 to include only these items so marked.
@@ -418,31 +419,31 @@ export interface ICollectionRequest extends IRequest {
 
     /**
      * @description Filter on minimum personal rating assigned for that item in the collection.
-     * @type {Range<1, 10>}
+     * @type {number}
      * @memberof ICollectionRequest
      */
-    minrating?: Range<1, 11>;
+    minrating?: number;
 
     /**
      * @description Filter on maximum personal rating assigned for that item in the collection. [Note: Although you'd expect it to be maxrating, it's rating.]
-     * @type {Range<1, 10>}
+     * @type {number}
      * @memberof ICollectionRequest
      */
-    rating?: Range<1, 11>;
+    rating?: number;
 
     /**
      * @description Filter on minimum BGG rating for that item in the collection. Note: 0 is ignored... you can use -1 though, for example min -1 and max 1 to get items w/no bgg rating.
-     * @type {Range<1, 10>}
+     * @type {number}
      * @memberof ICollectionRequest
      */
-    minbggrating?: Range<1, 11>;
+    minbggrating?: number;
 
     /**
      * @description Filter on maximum BGG rating for that item in the collection. [Note: Although you'd expect it to be maxbggrating, it's bggrating.]
-     * @type {Range<1, 10>}
+     * @type {number}
      * @memberof ICollectionRequest
      */
-    bggrating?: Range<1, 11>;
+    bggrating?: number;
 
     /**
      * @description Filter by minimum number of recorded plays.
@@ -480,7 +481,7 @@ export interface ICollectionRequest extends IRequest {
     modifiedsince?: string;
 }
 
-export interface ISearchRequest extends IRequest, IRequestWithType<ThingType> {
+export interface ISearchRequest extends IRequestWithType<ThingType> {
      
     /**
      * @type {string}
@@ -501,14 +502,17 @@ export interface ISearchRequest extends IRequest, IRequestWithType<ThingType> {
      * @memberof ISearchRequest
      * @description Limit results to items that match the SEARCH_QUERY exactly
      */
-    exact?: number;
+    exact?: ParameterOneOrZero;
 }
 
-export interface IHotItemsRequest extends IRequest, IRequestWithType<HotTypes> {
+export interface IHotRequest {
     /**
-     * @type {HotTypes}
-     * @memberof IHotItemsRequest
-     * @description Return all items that match SEARCH_QUERY of type TYPE. TYPE might be rpgitem, videogame, boardgame, boardgameaccessory or boardgameexpansion. You can return multiple types by listing them separated by commas, e.g. type=TYPE1,TYPE2,TYPE3
+     * @type {HotType}
+     * @memberof IHotRequest
+     * @description Type of hot list to return; the default is boardgame.
      */
-     type?: HotTypes;
+    type?: HotType;
 }
+
+/** @deprecated Use {@link IHotRequest}. */
+export type IHotItemsRequest = IHotRequest;

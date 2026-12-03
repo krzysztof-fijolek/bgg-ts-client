@@ -2,11 +2,10 @@ import { IDtoParser } from "../../dto";
 import { BggClientError } from "../../errors";
 import { IFetcher } from "../../fetcher";
 import { IQueryBuilder } from "../../query";
-import { IRequest } from "../../request";
 import { IResponseParser } from "../../responseparser";
 import { normalizeBaseUrl } from "../../constants";
 
-export abstract class BaseBggClient<TRequest extends IRequest, TResponse> {
+export abstract class BaseBggClient<TRequest extends object, TResponse> {
     readonly resource: string;
     readonly builder: IQueryBuilder<TRequest>;
     readonly fetcher: IFetcher<string, string>;

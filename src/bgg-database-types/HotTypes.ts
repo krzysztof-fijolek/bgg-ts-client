@@ -1,4 +1,4 @@
-export type HotTypes =
+export type HotType =
 | 'boardgame'
 | 'rpg'
 | 'videogame'
@@ -7,3 +7,6 @@ export type HotTypes =
 | 'boardgamecompany'
 | 'rpgcompany'
 | 'videogamecompany';
+
+/** @deprecated Use {@link HotType}. */
+export type HotTypes = HotType;

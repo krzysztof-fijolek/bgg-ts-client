@@ -56,6 +56,7 @@ export type {
   IPlaysRequest,
   ICollectionRequest,
   ISearchRequest,
+  IHotRequest,
   IHotItemsRequest,
 } from "./request";
 
@@ -65,10 +66,12 @@ export type {
   FamilyType,
   ForumlistType,
   ParameterOneOrZero,
+  DomainType,
   DomainTypes,
   GuildSortType,
   PlaysType,
   PlaysSubtype,
+  HotType,
   HotTypes,
   Range,
 } from "./bgg-database-types";
