@@ -63,7 +63,11 @@ fs.mkdirSync(appDir);
 try {
   console.log('packing:');
   const out = npm(['pack', '--ignore-scripts', '--json', '--pack-destination', packDir], root);
-  const tarball = path.join(packDir, JSON.parse(out)[0].filename);
+  // npm 10 still runs `prepare` under --ignore-scripts and its build output
+  // lands on stdout before the JSON; parse only from the JSON array onwards.
+  const jsonStart = out.search(/^\[/m);
+  assert.ok(jsonStart >= 0, `npm pack printed no JSON array:\n${out.slice(-500)}`);
+  const tarball = path.join(packDir, JSON.parse(out.slice(jsonStart))[0].filename);
   assert.ok(fs.existsSync(tarball), `tarball not created: ${tarball}`);
   console.log(`  ${path.basename(tarball)}`);
 
@@ -116,6 +120,41 @@ try {
     const file = script('deep.cjs', `
       try { require('bgg-ts-client/dist/cjs/index.js'); process.exit(1); }
       catch (e) { if (e.code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED') throw e; }
+    `);
+    node([file]);
+  });
+
+  console.log('\nCJS and ESM copies loaded in one process:');
+  check('an error from one copy is instanceof the other copy\'s classes', () => {
+    const file = script('dual-errors.mjs', `
+      import { createRequire } from 'node:module';
+      const cjs = createRequire(import.meta.url)('bgg-ts-client');
+      const esm = await import('bgg-ts-client');
+      if (cjs.BggClientError === esm.BggClientError) throw new Error('expected two distinct copies');
+      const fromCjs = new cjs.BggClientError('thing', new cjs.BggAuthError('u', 'missing-token'));
+      const fromEsm = new esm.BggClientError('thing');
+      if (!(fromCjs instanceof esm.BggClientError)) throw new Error('cjs error not instanceof esm BggClientError');
+      if (!(fromEsm instanceof cjs.BggClientError)) throw new Error('esm error not instanceof cjs BggClientError');
+      if (!(fromCjs.cause instanceof esm.BggAuthError)) throw new Error('cjs cause not instanceof esm BggAuthError');
+      if (!esm.BggClientError.is(fromCjs)) throw new Error('BggClientError.is failed across copies');
+    `);
+    node([file]);
+  });
+  check('the default throttle is shared between the CJS and ESM copies', () => {
+    const file = script('dual-throttle.mjs', `
+      import { createRequire } from 'node:module';
+      const cjs = createRequire(import.meta.url)('bgg-ts-client');
+      const esm = await import('bgg-ts-client');
+      const starts = [];
+      const fetch = async () => {
+        starts.push(Date.now());
+        return new Response('<items termsofuse="x"></items>', { status: 200 });
+      };
+      const a = cjs.BggClient.Create({ apiKey: 'k', fetch });
+      const b = esm.BggClient.Create({ apiKey: 'k', fetch });
+      await Promise.all([a.hot.query({ type: 'boardgame' }), b.hot.query({ type: 'rpg' })]);
+      const gap = Math.abs(starts[1] - starts[0]);
+      if (starts.length !== 2 || gap < 400) throw new Error('requests were not spaced by one limiter (gap ' + gap + ' ms)');
     `);
     node([file]);
   });
