@@ -76,3 +76,31 @@ describe('progress limit validation', () => {
         expect(fetch).not.toHaveBeenCalled();
     });
 });
+
+describe('duplicate ids are removed before chunking', () => {
+    it('40 copies of one id make one request with that id once', async () => {
+        const fetch = thingServer();
+        const items = await make(fetch).thing.query({ id: Array(40).fill(7) });
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(idsIn(fetch, 0)).toEqual(['7']);
+        expect(items).toHaveLength(1);
+    });
+
+    it('25 distinct ids among 45 make two requests, in first-seen order', async () => {
+        const fetch = thingServer();
+        const request = [...ids(25), ...ids(20)];
+        const items = await make(fetch).thing.query({ id: request });
+        expect(fetch).toHaveBeenCalledTimes(2);
+        expect([...idsIn(fetch, 0), ...idsIn(fetch, 1)]).toEqual(ids(25).map(String));
+        expect(items.map((i) => i.id)).toEqual(ids(25));
+    });
+
+    it('queryWithProgress pages the distinct ids', async () => {
+        const fetch = thingServer();
+        const pages: number[][] = [];
+        await make(fetch).thing.queryWithProgress({ id: [1, 1, 2, 2, 3] }, { limit: 2 }, ({ data }) => {
+            pages.push(data.map((d) => d.id));
+        });
+        expect(pages).toEqual([[1, 2], [3]]);
+    });
+});

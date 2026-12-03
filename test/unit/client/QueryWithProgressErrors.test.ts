@@ -68,3 +68,44 @@ describe('queryWithProgress error contract', () => {
         await expect(client.query({ id: [1, 2, 3] })).rejects.toBeInstanceOf(BggClientError);
     });
 });
+
+describe('queryWithProgress with an async onProgress', () => {
+    const thingXml = (ids: number[]) =>
+        `<items>${ids.map((id) => `<item type="boardgame" id="${id}"><name type="primary" value="g${id}"/></item>`).join('')}</items>`;
+    const okClient = () => {
+        const doFetch = jest.fn((url: string) => {
+            const ids = /id=([\d,]+)/.exec(url)![1].split(',').map(Number);
+            return Promise.resolve(thingXml(ids));
+        });
+        const fetcher: IFetcher<string, string> = { baseUrl: 'https://proxy.example.com/bgg', doFetch };
+        const client = new BggThingClient(
+            new GenericQueryBuilder<IThingRequest>(), fetcher, new XmlResponseParser(), new BggThingDtoParser(), new RequestPaginator()
+        );
+        return { client, doFetch };
+    };
+
+    it('a rejecting async handler rejects the call unwrapped and stops paging', async () => {
+        const { client, doFetch } = okClient();
+        const failure = new Error('db write failed');
+        const thrown = await client
+            .queryWithProgress({ id: [1, 2, 3] }, { limit: 1 }, async () => {
+                await Promise.resolve();
+                throw failure;
+            })
+            .then(() => undefined, (error: unknown) => error);
+
+        expect(thrown).toBe(failure);
+        expect(doFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('waits for an async handler before fetching the next page', async () => {
+        const { client, doFetch } = okClient();
+        const seen: string[] = [];
+        await client.queryWithProgress({ id: [1, 2] }, { limit: 1 }, async ({ current }) => {
+            seen.push(`start ${current} after ${doFetch.mock.calls.length} fetches`);
+            await new Promise((r) => setTimeout(r, 5));
+            seen.push(`end ${current}`);
+        });
+        expect(seen).toEqual(['start 1 after 1 fetches', 'end 1', 'start 2 after 2 fetches', 'end 2']);
+    });
+});

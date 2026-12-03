@@ -199,6 +199,11 @@ The 25th item of the 1.0 plan is a documentation fix to 0.3.0: see the new
   `language_dependence` polls kept one empty result instead of all of them;
   `thing.marketplace[].listdate` and `.link` and `collection.items[].comment`
   were always `undefined`.
+- **`queryWithProgress` awaits an `async` `onProgress`.** A rejecting handler
+  used to leave an unhandled rejection while paging went on; it now stops
+  paging and rejects the call with the handler's error, unwrapped.
+- **Duplicate ids are removed before chunking**, so 40 copies of one id make
+  one request instead of two.
 - **Empty values are `undefined`.** An empty element (for example a guild's
   blank `location` lines, or an empty `<description>`) gave `""`; a blank
   number gave `0`; a `0000-00-00 00:00:00` timestamp gave a date in 1899.

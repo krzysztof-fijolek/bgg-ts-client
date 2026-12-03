@@ -41,8 +41,9 @@ export abstract class PaginatedBggClient<TRequest extends IRequest, TItem extend
         const callOptions = options ?? {};
         return this.guard(async () => {
             this.validate(request);
-            if (Array.isArray(request.id) && request.id.length > this.queryLimit) {
-                const pages = this.paginator.paginate<TRequest>(request, this.queryLimit);
+            const unique = withUniqueIds(request);
+            if (Array.isArray(unique.id) && unique.id.length > this.queryLimit) {
+                const pages = this.paginator.paginate<TRequest>(unique, this.queryLimit);
                 const collection: TItem[] = [];
                 // Pages are fetched sequentially on purpose: BGG rate-limits aggressively
                 // (HTTP 429/503) and a single user-facing query that fans out N pages in
@@ -54,7 +55,7 @@ export abstract class PaginatedBggClient<TRequest extends IRequest, TItem extend
                 }
                 return this.toResponse(collection, request);
             }
-            return this.toResponse(await this.internalQuery(request, callOptions), request);
+            return this.toResponse(await this.internalQuery(unique, callOptions), request);
         }, callOptions);
     }
 
@@ -93,11 +94,22 @@ export abstract class PaginatedBggClient<TRequest extends IRequest, TItem extend
                 throw new BggValidationError(this.endpointName, 'limit must be a positive integer');
             }
             // Never page larger than the endpoint accepts (BGG caps /thing at 20 ids).
-            return this.paginator.paginate<TRequest>(request, Math.min(requested ?? this.queryLimit, this.queryLimit));
+            return this.paginator.paginate<TRequest>(withUniqueIds(request), Math.min(requested ?? this.queryLimit, this.queryLimit));
         }, callOptions);
         for (const page of pages) {
             const data = await this.guard(() => this.internalQuery(page.request, callOptions), callOptions);
-            onProgress?.({ current: page.current, total: page.total, data });
+            // Awaited: an async handler that rejects must stop paging and reject the call, not leak an unhandled rejection.
+            await onProgress?.({ current: page.current, total: page.total, data });
         }
     }
+}
+
+/**
+ * The request with each id once, in first-seen order. Done before chunking,
+ * so duplicates cost no extra requests (the response lists each id once anyway).
+ */
+function withUniqueIds<TRequest extends IRequest>(request: TRequest): TRequest {
+    if (!Array.isArray(request.id)) return request;
+    const unique = [...new Set(request.id)];
+    return unique.length === request.id.length ? request : { ...request, id: unique };
 }

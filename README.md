@@ -965,7 +965,8 @@ await bgg.thing.queryWithProgress(
 
 - It resolves to `void`; `data` is always an array.
 - `limit` must be a positive integer. It defaults to the endpoint limit, which is also the maximum: larger values are capped.
-- An error thrown by your handler is rethrown unchanged (not as a `BggClientError`), and no more pages are fetched.
+- An `async` handler is awaited before the next page is fetched. An error your handler throws, or a promise it returns that rejects, is rethrown unchanged (not as a `BggClientError`), and no more pages are fetched.
+- Duplicate ids are removed before the ids are split into pages, so each id is fetched once.
 - `forumlist` takes one id, so it has no `queryWithProgress`.
 
 ### Paged endpoints: `iterate` / `queryAll` (plays, guild, forum)
