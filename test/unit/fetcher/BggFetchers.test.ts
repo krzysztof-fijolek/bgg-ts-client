@@ -1,24 +1,18 @@
 import { TextFetcher } from "../../../src/fetcher";
 import fs from 'fs';
 import path from 'path';
+import { mockFetch, response } from '../utils/fetchMock';
 
-const textResponseByEndpoint: Record<string, string> =
-{
-    "https://boardgamegeek.com/xmlapi2/thing?id=174430": fs.readFileSync(path.join(__dirname, '..', '__fixtures__/response_thing_174430.xml'), 'utf-8')
-}
-
-const fetcherStub: TextFetcher = new TextFetcher('DUMMY_KEY');
-
-fetcherStub.doFetch = jest.fn((query: string) => {
-    return new Promise((resolve) => {
-        resolve(textResponseByEndpoint[query]);
-    });
-});
+const thingXml = fs.readFileSync(path.join(__dirname, '..', '__fixtures__/response_thing_174430.xml'), 'utf-8');
 
 describe('Bgg response fetcher', () => {
     test('should fetch thing endpoint and get text response', async () => {
         const query = 'https://boardgamegeek.com/xmlapi2/thing?id=174430';
-        await fetcherStub.doFetch(query);
-        expect(fetcherStub.doFetch).toHaveBeenCalledTimes(1);
+        const fetch = mockFetch(() => Promise.resolve(response({ body: thingXml })));
+        const fetcher = new TextFetcher({ apiKey: 'DUMMY_KEY', fetch });
+
+        await expect(fetcher.doFetch(query, {})).resolves.toBe(thingXml);
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(fetch.mock.calls[0][0]).toBe(query);
     });
 });

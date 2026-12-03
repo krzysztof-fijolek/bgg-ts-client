@@ -5,7 +5,8 @@ import { IQueryBuilder } from "../../query";
 import { IRequest } from "../../request";
 import { IResponseParser } from "../../responseparser";
 import { ProgressResponseDto, QueryOptions } from "../dto";
-import { BaseBggClient } from "./BaseBggClient";
+import type { RequestOptions } from "../dto/RequestOptions";
+import { BaseBggClient, EndpointContext } from "./BaseBggClient";
 
 export abstract class PaginatedBggClient<TRequest extends IRequest, TItem>
     extends BaseBggClient<TRequest, TItem[]> {
@@ -21,14 +22,16 @@ export abstract class PaginatedBggClient<TRequest extends IRequest, TItem>
         fetcher: IFetcher<string, string>,
         responseParser: IResponseParser<string, any>,
         dtoParser: IDtoParser<TItem[]>,
-        paginator: IRequestPaginator
+        paginator: IRequestPaginator,
+        context?: EndpointContext
     ) {
-        super(endpointName, builder, fetcher, responseParser, dtoParser);
+        super(endpointName, builder, fetcher, responseParser, dtoParser, context);
         this.queryLimit = queryLimit;
         this.paginator = paginator;
     }
 
-    async query(request: TRequest): Promise<TItem[]> {
+    async query(request: TRequest, options?: RequestOptions): Promise<TItem[]> {
+        const callOptions = options ?? {};
         return this.guard(async () => {
             if (Array.isArray(request.id) && request.id.length > this.queryLimit) {
                 const pages = this.paginator.paginate<TRequest>(request, this.queryLimit);
@@ -38,13 +41,13 @@ export abstract class PaginatedBggClient<TRequest extends IRequest, TItem>
                 // parallel will reliably trip the limit. The fetcher retries on 429/503,
                 // but serializing here keeps the per-call burst small in the first place.
                 for (const page of pages) {
-                    const data = await this.internalQuery(page.request);
+                    const data = await this.internalQuery(page.request, callOptions);
                     collection.push(...data);
                 }
                 return collection;
             }
-            return this.internalQuery(request);
-        });
+            return this.internalQuery(request, callOptions);
+        }, callOptions);
     }
 
     async queryWithProgress(
@@ -54,10 +57,12 @@ export abstract class PaginatedBggClient<TRequest extends IRequest, TItem>
     ): Promise<void> {
         // Wrapped like query(): the README documents a single error contract for
         // the client, so this path must not leak a bare BggApiError either.
+        // Per-call RequestOptions reach queryWithProgress with ProgressOptions (Task 4b).
+        const callOptions: RequestOptions = {};
         return this.guard(async () => {
             const pages = this.paginator.paginate<TRequest>(request, progressOptions?.limit);
             for (const page of pages) {
-                const data = await this.internalQuery(page.request);
+                const data = await this.internalQuery(page.request, callOptions);
                 const progress: ProgressResponseDto<TItem[]> = {
                     current: page.current,
                     total: page.total,
@@ -66,6 +71,6 @@ export abstract class PaginatedBggClient<TRequest extends IRequest, TItem>
                 progressHandler?.(progress);
                 this.progressHandler?.(progress);
             }
-        });
+        }, callOptions);
     }
 }

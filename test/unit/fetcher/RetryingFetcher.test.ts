@@ -6,18 +6,22 @@ import {
 } from '../../../src/fetcher/concrete/RetryOptions';
 import {
   BggApiError,
+  BggAuthError,
   BggTimeoutError,
   BggRateLimitError,
+  BggValidationError,
 } from '../../../src/errors';
 import { IFetcher } from '../../../src/fetcher/interface';
+import type { RequestOptions } from '../../../src/client/dto/RequestOptions';
 
 class StubFetcher implements IFetcher<string, string> {
-  apiKey = 'k';
   results: Array<() => Promise<string>> = [];
   calls = 0;
-  async doFetch(_q: string): Promise<string> {
+  options: RequestOptions[] = [];
+  async doFetch(_q: string, options: RequestOptions): Promise<string> {
     const next = this.results[this.calls];
     this.calls++;
+    this.options.push(options);
     if (!next) throw new Error('StubFetcher exhausted');
     return next();
   }
@@ -65,7 +69,7 @@ describe('RetryingFetcher', () => {
     const inner = new StubFetcher();
     inner.results = [ok('<x/>')];
     const r = new RetryingFetcher(inner, DEFAULT_RETRY_OPTIONS);
-    await expect(r.doFetch('https://x')).resolves.toBe('<x/>');
+    await expect(r.doFetch('https://x', {})).resolves.toBe('<x/>');
     expect(inner.calls).toBe(1);
   });
 
@@ -73,7 +77,7 @@ describe('RetryingFetcher', () => {
     const inner = new StubFetcher();
     inner.results = [rawErr(202), rawErr(202), ok('<x/>')];
     const r = new RetryingFetcher(inner, DEFAULT_RETRY_OPTIONS);
-    const p = r.doFetch('https://x');
+    const p = r.doFetch('https://x', {});
     await runAllTimersAndFlush();
     await expect(p).resolves.toBe('<x/>');
     expect(inner.calls).toBe(3);
@@ -84,7 +88,7 @@ describe('RetryingFetcher', () => {
     const opts = resolveRetryOptions({ queued: { maxAttempts: 3, baseDelayMs: 10, maxDelayMs: 20 } });
     inner.results = Array.from({ length: 10 }, () => rawErr(202));
     const r = new RetryingFetcher(inner, opts);
-    const p = r.doFetch('https://x');
+    const p = r.doFetch('https://x', {});
     await runAllTimersAndFlush();
     await expect(p).rejects.toBeInstanceOf(BggTimeoutError);
     // Initial attempt + maxAttempts (3) retries = 4 calls.
@@ -96,7 +100,7 @@ describe('RetryingFetcher', () => {
     const opts = resolveRetryOptions({ rateLimited: { maxAttempts: 2, baseDelayMs: 10, maxDelayMs: 20 } });
     inner.results = Array.from({ length: 10 }, () => rawErr(429));
     const r = new RetryingFetcher(inner, opts);
-    const p = r.doFetch('https://x');
+    const p = r.doFetch('https://x', {});
     await runAllTimersAndFlush();
     try {
       await p;
@@ -113,7 +117,7 @@ describe('RetryingFetcher', () => {
     const opts = resolveRetryOptions({ rateLimited: { maxAttempts: 1, baseDelayMs: 10, maxDelayMs: 20 } });
     inner.results = [rawErr(503), rawErr(503)];
     const r = new RetryingFetcher(inner, opts);
-    const p = r.doFetch('https://x');
+    const p = r.doFetch('https://x', {});
     await runAllTimersAndFlush();
     try {
       await p;
@@ -128,7 +132,7 @@ describe('RetryingFetcher', () => {
     const inner = new StubFetcher();
     inner.results = [rawErr(404)];
     const r = new RetryingFetcher(inner, DEFAULT_RETRY_OPTIONS);
-    await expect(r.doFetch('https://x')).rejects.toBeInstanceOf(BggApiError);
+    await expect(r.doFetch('https://x', {})).rejects.toBeInstanceOf(BggApiError);
     expect(inner.calls).toBe(1);
   });
 
@@ -137,7 +141,7 @@ describe('RetryingFetcher', () => {
     const opts = resolveRetryOptions({ serverError: { maxAttempts: 2, baseDelayMs: 10, maxDelayMs: 20 } });
     inner.results = [rawErr(502), rawErr(502), rawErr(502)];
     const r = new RetryingFetcher(inner, opts);
-    const p = r.doFetch('https://x');
+    const p = r.doFetch('https://x', {});
     await runAllTimersAndFlush();
     await expect(p).rejects.toBeInstanceOf(BggApiError);
     expect(inner.calls).toBe(3);
@@ -148,7 +152,7 @@ describe('RetryingFetcher', () => {
     inner.results = [rawErr(429, 5000), ok('<x/>')];
     const opts = resolveRetryOptions({ rateLimited: { baseDelayMs: 100, maxDelayMs: 200, maxAttempts: 5 } });
     const r = new RetryingFetcher(inner, opts);
-    const p = r.doFetch('https://x');
+    const p = r.doFetch('https://x', {});
     // Flush microtasks so the first rejection propagates through the catch block
     // and the delay(5000) setTimeout gets registered with fake timers.
     for (let i = 0; i < 10; i++) await Promise.resolve();
@@ -169,7 +173,7 @@ describe('RetryingFetcher', () => {
       ok('<x/>'),
     ];
     const r = new RetryingFetcher(inner, opts);
-    const p = r.doFetch('https://x');
+    const p = r.doFetch('https://x', {});
     await runAllTimersAndFlush();
     await expect(p).resolves.toBe('<x/>');
     expect(inner.calls).toBe(3);
@@ -183,8 +187,32 @@ describe('RetryingFetcher', () => {
       () => Promise.reject(new Error('ENETUNREACH')),
     ];
     const r = new RetryingFetcher(inner, opts);
-    const p = r.doFetch('https://x');
+    const p = r.doFetch('https://x', {});
     await runAllTimersAndFlush();
     await expect(p).rejects.toThrow('ENETUNREACH');
+  });
+
+  it('passes the per-call options to the inner fetcher on every attempt', async () => {
+    const inner = new StubFetcher();
+    const opts = resolveRetryOptions({ queued: { maxAttempts: 1, baseDelayMs: 10, maxDelayMs: 20 } });
+    inner.results = [rawErr(202), ok('<x/>')];
+    const callOptions: RequestOptions = { apiKey: 'per-call', timeoutMs: 5 };
+    const r = new RetryingFetcher(inner, opts);
+    const p = r.doFetch('https://x', callOptions);
+    await runAllTimersAndFlush();
+    await expect(p).resolves.toBe('<x/>');
+    expect(inner.options).toEqual([callOptions, callOptions]);
+  });
+
+  it.each([
+    ['BggAuthError', () => new BggAuthError('https://x', 'missing-token')],
+    ['BggValidationError', () => new BggValidationError('thing', 'bad id')],
+  ])('rethrows %s at once without retrying', async (_name, make) => {
+    const inner = new StubFetcher();
+    const error = make();
+    inner.results = [() => Promise.reject(error), ok('<x/>')];
+    const r = new RetryingFetcher(inner, DEFAULT_RETRY_OPTIONS);
+    await expect(r.doFetch('https://x', {})).rejects.toBe(error);
+    expect(inner.calls).toBe(1);
   });
 });

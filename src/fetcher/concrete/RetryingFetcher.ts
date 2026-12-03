@@ -1,4 +1,5 @@
 import { IFetcher } from '../interface';
+import type { RequestOptions } from '../../client/dto/RequestOptions';
 import { RawHttpError } from './RawHttpError';
 import {
   ResolvedRetryOptions,
@@ -6,39 +7,40 @@ import {
 } from './RetryOptions';
 import {
   BggApiError,
+  BggAuthError,
   BggRateLimitError,
   BggQueuedError,
+  BggValidationError,
 } from '../../errors';
 import { normalizeBaseUrl } from '../../constants';
 
 type Bucket = 'queued' | 'rateLimited' | 'serverError' | 'networkError';
 
 export class RetryingFetcher implements IFetcher<string, string> {
-  readonly apiKey: string;
   readonly baseUrl: string;
 
   constructor(
     private readonly inner: IFetcher<string, string>,
     private readonly options: ResolvedRetryOptions,
   ) {
-    this.apiKey = (inner as any).apiKey ?? '';
     this.baseUrl = normalizeBaseUrl(inner.baseUrl);
   }
 
-  async doFetch(query: string): Promise<string> {
+  async doFetch(query: string, options: RequestOptions): Promise<string> {
     const counts: Record<Bucket, number> = {
       queued: 0,
       rateLimited: 0,
       serverError: 0,
       networkError: 0,
     };
-    let lastErr: unknown;
 
     while (true) {
       try {
-        return await this.inner.doFetch(query);
+        return await this.inner.doFetch(query, options);
       } catch (err) {
-        lastErr = err;
+        // A missing or rejected token and a bad request fail the same way on
+        // every attempt: never retry them.
+        if (err instanceof BggAuthError || err instanceof BggValidationError) throw err;
         const bucket = this.classify(err);
 
         if (bucket === null) {

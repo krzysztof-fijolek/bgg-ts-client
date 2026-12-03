@@ -1,4 +1,9 @@
 import { BGG_API_BASE_URL } from '../../../src/constants';
+import { BggValidationError } from '../../../src/errors';
+import { mockFetch } from '../utils/fetchMock';
+
+/** Jest's node environment has no global fetch, so every client gets one. */
+const fetch = mockFetch();
 
 /**
  * Create() writes process-wide static state, so each case needs a pristine copy
@@ -29,7 +34,7 @@ describe('BggClient.Create — baseUrl', () => {
     it('targets the BGG host by default', () => {
         const { BggClient } = freshMaster();
 
-        const client = BggClient.Create({ apiKey: 'KEY' });
+        const client = BggClient.Create({ fetch, apiKey: 'KEY' });
 
         expect(baseUrlOf(client)).toBe(BGG_API_BASE_URL);
         expect(resourceOf(client)).toBe(`${BGG_API_BASE_URL}/thing`);
@@ -38,7 +43,7 @@ describe('BggClient.Create — baseUrl', () => {
     it('targets an overridden host', () => {
         const { BggClient } = freshMaster();
 
-        const client = BggClient.Create({ apiKey: 'KEY', baseUrl: 'https://proxy.example.com/bgg' });
+        const client = BggClient.Create({ fetch, apiKey: 'KEY', baseUrl: 'https://proxy.example.com/bgg' });
 
         expect(resourceOf(client)).toBe('https://proxy.example.com/bgg/thing');
     });
@@ -48,8 +53,8 @@ describe('BggClient.Create — singleton', () => {
     it('returns the same instance and stays quiet for identical options', () => {
         const { BggClient } = freshMaster();
 
-        const first = BggClient.Create({ apiKey: 'KEY', baseUrl: 'https://proxy.example.com' });
-        const second = BggClient.Create({ apiKey: 'KEY', baseUrl: 'https://proxy.example.com' });
+        const first = BggClient.Create({ fetch, apiKey: 'KEY', baseUrl: 'https://proxy.example.com' });
+        const second = BggClient.Create({ fetch, apiKey: 'KEY', baseUrl: 'https://proxy.example.com' });
 
         expect(second).toBe(first);
         expect(warn).not.toHaveBeenCalled();
@@ -58,8 +63,8 @@ describe('BggClient.Create — singleton', () => {
     it('warns exactly once and returns the original instance when baseUrl differs', () => {
         const { BggClient } = freshMaster();
 
-        const first = BggClient.Create({ apiKey: 'KEY' });
-        const second = BggClient.Create({ apiKey: 'KEY', baseUrl: 'https://proxy.example.com' });
+        const first = BggClient.Create({ fetch, apiKey: 'KEY' });
+        const second = BggClient.Create({ fetch, apiKey: 'KEY', baseUrl: 'https://proxy.example.com' });
 
         expect(second).toBe(first);
         expect(resourceOf(second)).toBe(`${BGG_API_BASE_URL}/thing`);
@@ -70,10 +75,10 @@ describe('BggClient.Create — singleton', () => {
     it('warns when apiKey, cookie or retry differ', () => {
         const { BggClient } = freshMaster();
 
-        BggClient.Create({ apiKey: 'KEY' });
-        BggClient.Create({ apiKey: 'OTHER' });
-        BggClient.Create({ apiKey: 'KEY', cookie: 'bggusername=x' });
-        BggClient.Create({ apiKey: 'KEY', retry: { rateLimited: { maxAttempts: 1 } } });
+        BggClient.Create({ fetch, apiKey: 'KEY' });
+        BggClient.Create({ fetch, apiKey: 'OTHER' });
+        BggClient.Create({ fetch, apiKey: 'KEY', cookie: 'bggusername=x' });
+        BggClient.Create({ fetch, apiKey: 'KEY', retry: { rateLimited: { maxAttempts: 1 } } });
 
         expect(warn).toHaveBeenCalledTimes(3);
     });
@@ -81,8 +86,8 @@ describe('BggClient.Create — singleton', () => {
     it('does not warn when an omitted retry resolves to the defaults', () => {
         const { BggClient } = freshMaster();
 
-        BggClient.Create({ apiKey: 'KEY' });
-        BggClient.Create({ apiKey: 'KEY', retry: {} });
+        BggClient.Create({ fetch, apiKey: 'KEY' });
+        BggClient.Create({ fetch, apiKey: 'KEY', retry: {} });
 
         expect(warn).not.toHaveBeenCalled();
     });
@@ -90,10 +95,10 @@ describe('BggClient.Create — singleton', () => {
     it('still validates apiKey once a singleton exists', () => {
         const { BggClient } = freshMaster();
 
-        BggClient.Create({ apiKey: 'KEY' });
+        BggClient.Create({ fetch, apiKey: 'KEY' });
 
-        expect(() => BggClient.Create({} as any)).toThrow(/apiKey is required/);
-        expect(() => BggClient.Create({ apiKey: '  ' })).toThrow(/apiKey is required/);
+        expect(() => BggClient.Create({ fetch, apiKey: '  ' })).toThrow(BggValidationError);
+        expect(() => BggClient.Create({ fetch, apiKey: '  ' })).toThrow(/apiKey/);
     });
 });
 
@@ -101,8 +106,8 @@ describe('BggClient.CreateNew', () => {
     it('returns independent instances', () => {
         const { BggClient } = freshMaster();
 
-        const a = BggClient.CreateNew({ apiKey: 'KEY' });
-        const b = BggClient.CreateNew({ apiKey: 'KEY' });
+        const a = BggClient.CreateNew({ fetch, apiKey: 'KEY' });
+        const b = BggClient.CreateNew({ fetch, apiKey: 'KEY' });
 
         expect(a).not.toBe(b);
         expect(warn).not.toHaveBeenCalled();
@@ -111,8 +116,8 @@ describe('BggClient.CreateNew', () => {
     it('gives each instance its own baseUrl', () => {
         const { BggClient } = freshMaster();
 
-        const direct = BggClient.CreateNew({ apiKey: 'KEY' });
-        const proxied = BggClient.CreateNew({ apiKey: 'KEY', baseUrl: 'https://proxy.example.com/bgg/' });
+        const direct = BggClient.CreateNew({ fetch, apiKey: 'KEY' });
+        const proxied = BggClient.CreateNew({ fetch, apiKey: 'KEY', baseUrl: 'https://proxy.example.com/bgg/' });
 
         expect(resourceOf(direct)).toBe(`${BGG_API_BASE_URL}/thing`);
         expect(resourceOf(proxied)).toBe('https://proxy.example.com/bgg/thing');
@@ -121,8 +126,8 @@ describe('BggClient.CreateNew', () => {
     it('never becomes the singleton', () => {
         const { BggClient } = freshMaster();
 
-        const standalone = BggClient.CreateNew({ apiKey: 'KEY' });
-        const singleton = BggClient.Create({ apiKey: 'KEY' });
+        const standalone = BggClient.CreateNew({ fetch, apiKey: 'KEY' });
+        const singleton = BggClient.Create({ fetch, apiKey: 'KEY' });
 
         expect(singleton).not.toBe(standalone);
         expect(warn).not.toHaveBeenCalled();
@@ -131,6 +136,6 @@ describe('BggClient.CreateNew', () => {
     it('validates apiKey', () => {
         const { BggClient } = freshMaster();
 
-        expect(() => BggClient.CreateNew({} as any)).toThrow(/apiKey is required/);
+        expect(() => BggClient.CreateNew({ fetch, apiKey: '' })).toThrow(BggValidationError);
     });
 });

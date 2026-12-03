@@ -23,23 +23,23 @@ describe('normalizeBaseUrl', () => {
 
 describe('TextFetcher.baseUrl', () => {
     it('defaults to the BGG host', () => {
-        expect(new TextFetcher('KEY').baseUrl).toBe(BGG_API_BASE_URL);
+        expect(new TextFetcher({ apiKey: 'KEY' }).baseUrl).toBe(BGG_API_BASE_URL);
     });
 
     it('honors an override', () => {
-        expect(new TextFetcher('KEY', undefined, 'https://proxy.example.com/bgg').baseUrl)
+        expect(new TextFetcher({ apiKey: 'KEY', baseUrl: 'https://proxy.example.com/bgg' }).baseUrl)
             .toBe('https://proxy.example.com/bgg');
     });
 
     it('normalizes an override with a trailing slash', () => {
-        expect(new TextFetcher('KEY', undefined, 'https://proxy.example.com/bgg/').baseUrl)
+        expect(new TextFetcher({ apiKey: 'KEY', baseUrl: 'https://proxy.example.com/bgg/' }).baseUrl)
             .toBe('https://proxy.example.com/bgg');
     });
 });
 
 describe('RetryingFetcher.baseUrl', () => {
     it('reflects the inner fetcher', () => {
-        const inner = new TextFetcher('KEY', undefined, 'https://proxy.example.com/bgg');
+        const inner = new TextFetcher({ apiKey: 'KEY', baseUrl: 'https://proxy.example.com/bgg' });
         const retrying = new RetryingFetcher(inner, resolveRetryOptions(undefined));
 
         expect(retrying.baseUrl).toBe('https://proxy.example.com/bgg');

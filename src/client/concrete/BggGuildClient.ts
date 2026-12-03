@@ -4,7 +4,7 @@ import { IQueryBuilder } from "../../query";
 import { IGuildRequest } from "../../request";
 import { IResponseParser } from "../../responseparser";
 import { IBggGuildClient } from "../interface";
-import { BaseBggClient } from "./BaseBggClient";
+import { BaseBggClient, EndpointContext } from "./BaseBggClient";
 
 export class BggGuildClient
     extends BaseBggClient<IGuildRequest, BggGuildDto[]>
@@ -13,8 +13,9 @@ export class BggGuildClient
         builder: IQueryBuilder<IGuildRequest>,
         fetcher: IFetcher<string, string>,
         responseParser: IResponseParser<string, any>,
-        dtoParser: IDtoParser<BggGuildDto[]>
+        dtoParser: IDtoParser<BggGuildDto[]>,
+        context?: EndpointContext
     ) {
-        super('guild', builder, fetcher, responseParser, dtoParser);
+        super('guild', builder, fetcher, responseParser, dtoParser, context);
     }
 }

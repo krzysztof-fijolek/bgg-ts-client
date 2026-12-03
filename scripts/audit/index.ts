@@ -204,7 +204,7 @@ async function runOne(
   };
 
   try {
-    const xml = await fetcher.doFetch(url);
+    const xml = await fetcher.doFetch(url, {});
     result.rawBytes = Buffer.byteLength(xml, 'utf-8');
     safeWrite(path.join(outDirs.raw, `${safeName}.xml`), xml);
 
@@ -339,7 +339,7 @@ async function main(): Promise<void> {
   mkdirp(outDirs.parsed);
   mkdirp(outDirs.audit);
 
-  const inner = new TextFetcher(apiKey, cookie);
+  const inner = new TextFetcher({ apiKey, cookie });
   const fetcher = new RetryingFetcher(inner, resolveRetryOptions(undefined));
   const xmlParser = new XmlResponseParser();
 

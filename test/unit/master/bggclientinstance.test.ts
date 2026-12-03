@@ -1,46 +1,46 @@
 import { BggClient } from '../../../src/master';
 import { RetryingFetcher } from '../../../src/fetcher';
+import { BggValidationError } from '../../../src/errors';
+import { mockFetch } from '../utils/fetchMock';
+
+/** Jest's node environment has no global fetch, so every client gets one. */
+const fetch = mockFetch();
 
 describe('BggClient', () => {
     it('should be composed by all clients', async () => {
 
-        const instance = BggClient.Create({ apiKey: 'DUMMY_KEY' });
+        const instance = BggClient.Create({ fetch, apiKey: 'DUMMY_KEY' });
 
         const clients = ['thing', 'family', 'forumlist', 'forum', 'thread', 'user', 'guild', 'play', 'collection', 'search', 'hot'];
 
-        for (const [key, value] of Object.entries(instance)) {
+        for (const [key] of Object.entries(instance)) {
             expect(clients.includes(key)).toBe(true);
         }
     });
 
     describe('Create() apiKey validation', () => {
-        const expectedMessage = /apiKey is required/;
-
-        it('throws when apiKey is missing', () => {
-            expect(() => BggClient.Create({} as any)).toThrow(expectedMessage);
+        it('does not throw when apiKey is missing: a per-call key may supply it', () => {
+            expect(() => BggClient.CreateNew({ fetch })).not.toThrow();
         });
 
-        it('throws when apiKey is an empty string', () => {
-            expect(() => BggClient.Create({ apiKey: '' })).toThrow(expectedMessage);
+        it.each([
+            ['an empty string', ''],
+            ['whitespace only', '   '],
+            ['not a string', 123 as unknown as string],
+        ])('throws BggValidationError when apiKey is %s', (_label, apiKey) => {
+            expect(() => BggClient.Create({ fetch, apiKey })).toThrow(BggValidationError);
+            expect(() => BggClient.Create({ fetch, apiKey })).toThrow(/apiKey/);
         });
 
-        it('throws when apiKey is whitespace only', () => {
-            expect(() => BggClient.Create({ apiKey: '   ' })).toThrow(expectedMessage);
-        });
-
-        it('throws when apiKey is not a string', () => {
-            expect(() => BggClient.Create({ apiKey: 123 as any })).toThrow(expectedMessage);
-        });
-
-        it('throws when options is undefined', () => {
-            expect(() => BggClient.Create(undefined as any)).toThrow(expectedMessage);
+        it('treats undefined options as no options (and so needs a global fetch)', () => {
+            expect(() => BggClient.Create(undefined)).toThrow(/No global fetch/);
         });
     });
 });
 
-describe('BggClient.Create — retry wiring', () => {
+describe('BggClient — retry wiring', () => {
   it('wraps the TextFetcher in a RetryingFetcher by default', () => {
-    const client = BggClient.Create({ apiKey: 'TEST_KEY' });
+    const client = BggClient.CreateNew({ fetch, apiKey: 'TEST_KEY' });
     // Reach into one of the resource clients to inspect its fetcher:
     const fetcher = (client.thing as any).fetcher;
     expect(fetcher).toBeInstanceOf(RetryingFetcher);
@@ -48,7 +48,8 @@ describe('BggClient.Create — retry wiring', () => {
 
   it('accepts a retry option override without throwing', () => {
     expect(() =>
-      BggClient.Create({
+      BggClient.CreateNew({
+        fetch,
         apiKey: 'TEST_KEY',
         retry: { rateLimited: { maxAttempts: 1 } },
       }),

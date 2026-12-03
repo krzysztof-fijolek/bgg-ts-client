@@ -11,7 +11,7 @@
  *   './master'    -> './master/index.js'   (directory)
  *   './constants' -> './constants.js'      (file)
  *
- * Bare specifiers ('isomorphic-unfetch') are left untouched. Declaration files
+ * Bare specifiers ('fast-xml-parser') are left untouched. Declaration files
  * get the same treatment so TypeScript consumers on node16 resolution follow the
  * same paths. Finally we stamp a `type` field into each build directory so Node
  * classifies the output deterministically instead of sniffing module syntax.

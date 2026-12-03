@@ -4,7 +4,7 @@ import { IQueryBuilder } from "../../query";
 import { ICollectionRequest } from "../../request";
 import { IResponseParser } from "../../responseparser";
 import { IBggCollectionClient } from "../interface";
-import { BaseBggClient } from "./BaseBggClient";
+import { BaseBggClient, EndpointContext } from "./BaseBggClient";
 
 export class BggCollectionClient
     extends BaseBggClient<ICollectionRequest, BggCollectionDto>
@@ -13,8 +13,9 @@ export class BggCollectionClient
         builder: IQueryBuilder<ICollectionRequest>,
         fetcher: IFetcher<string, string>,
         responseParser: IResponseParser<string, any>,
-        dtoParser: IDtoParser<BggCollectionDto>
+        dtoParser: IDtoParser<BggCollectionDto>,
+        context?: EndpointContext
     ) {
-        super('collection', builder, fetcher, responseParser, dtoParser);
+        super('collection', builder, fetcher, responseParser, dtoParser, context);
     }
 }

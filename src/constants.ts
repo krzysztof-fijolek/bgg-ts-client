@@ -1,5 +1,40 @@
 export const BGG_API_BASE_URL = 'https://boardgamegeek.com/xmlapi2';
 
+/** Per-attempt request timeout when none is configured. */
+export const DEFAULT_TIMEOUT_MS = 30_000;
+
+/** Registrable domains whose hosts require an application token. */
+const BGG_DOMAINS = ['boardgamegeek.com', 'rpggeek.com', 'videogamegeek.com', 'geekdo.com'];
+
+/**
+ * True when `baseUrl` points at BGG itself: its hostname is one of the BGG
+ * domains or a subdomain of one (`www.boardgamegeek.com`, `api.geekdo.com`).
+ * BGG answers no request without a Bearer token, so for these hosts a call
+ * with no key is refused before it reaches the network. Anything else is a
+ * proxy, which may add the token itself.
+ */
+export function isBggHost(baseUrl: string): boolean {
+    let hostname: string;
+    try {
+        hostname = new URL(baseUrl).hostname.toLowerCase();
+    } catch {
+        return false;
+    }
+    // A fully qualified name ('boardgamegeek.com.') is the same host.
+    hostname = hostname.replace(/\.$/, '');
+    return BGG_DOMAINS.some((domain) => hostname === domain || hostname.endsWith(`.${domain}`));
+}
+
+/**
+ * The key a call uses: the per-call key, else the client key. A blank key
+ * (empty or whitespace) at either level counts as absent.
+ */
+export function resolveApiKey(perCall: string | undefined, client: string | undefined): string | undefined {
+    if (typeof perCall === 'string' && perCall.trim() !== '') return perCall;
+    if (typeof client === 'string' && client.trim() !== '') return client;
+    return undefined;
+}
+
 /**
  * Resolves a user-supplied base URL to the form endpoints are appended to.
  * Blank/whitespace input falls back to the default host; trailing slashes are

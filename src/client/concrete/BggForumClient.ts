@@ -4,7 +4,7 @@ import { IQueryBuilder } from "../../query";
 import { IForumRequest } from "../../request";
 import { IResponseParser } from "../../responseparser";
 import { IBggForumClient } from "../interface";
-import { BaseBggClient } from "./BaseBggClient";
+import { BaseBggClient, EndpointContext } from "./BaseBggClient";
 
 export class BggForumClient
     extends BaseBggClient<IForumRequest, BggForumDto[]>
@@ -13,8 +13,9 @@ export class BggForumClient
         builder: IQueryBuilder<IForumRequest>,
         fetcher: IFetcher<string, string>,
         responseParser: IResponseParser<string, any>,
-        dtoParser: IDtoParser<BggForumDto[]>
+        dtoParser: IDtoParser<BggForumDto[]>,
+        context?: EndpointContext
     ) {
-        super('forum', builder, fetcher, responseParser, dtoParser);
+        super('forum', builder, fetcher, responseParser, dtoParser, context);
     }
 }

@@ -33,7 +33,10 @@ export type { BggErrorKind, BggParseErrorReason } from "./errors";
 
 // Options accepted by BggClient.Create / BggClient.CreateNew.
 export type { BggClientOptions } from "./client/dto/BggClientOptions";
-export type { QueryOptions, PaginationRequestDto, ProgressResponseDto } from "./client/dto";
+export type { QueryOptions, PaginationRequestDto, ProgressResponseDto, RequestOptions } from "./client/dto";
+
+// Public endpoint interfaces that type BggClient's properties.
+export type { EndpointClient, BatchEndpointClient, PagedEndpointClient } from "./client/interface";
 
 // Retry policy configuration.
 export { DEFAULT_RETRY_OPTIONS } from "./fetcher";
@@ -42,6 +45,8 @@ export type { RetryOptions, RetryPolicy, ResolvedRetryOptions } from "./fetcher"
 // Transport contract. Exported so the `baseUrl` extension point documented in
 // the changelog is actually reachable now that deep imports are refused.
 export type { IFetcher } from "./fetcher";
+// The `fetch` option's signature.
+export type { FetchLike, FetchResponseLike } from "./fetcher";
 
 // Request shapes, one per endpoint.
 export type {

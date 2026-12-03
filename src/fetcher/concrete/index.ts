@@ -1,4 +1,5 @@
 export { TextFetcher } from './TextFetcher';
+export type { TextFetcherConfig } from './TextFetcher';
 export { RetryingFetcher } from './RetryingFetcher';
 export {
   DEFAULT_RETRY_OPTIONS,

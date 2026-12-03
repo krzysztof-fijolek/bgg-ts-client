@@ -1,5 +1,10 @@
 import { BGG_API_BASE_URL, normalizeBaseUrl } from '../../../src/constants';
 import { BggClient } from '../../../src/master';
+import { BggValidationError } from '../../../src/errors';
+import { mockFetch } from '../utils/fetchMock';
+
+/** Jest's node environment has no global fetch, so every client gets one. */
+const fetch = mockFetch();
 
 /**
  * A malformed baseUrl used to survive construction and surface only on the first
@@ -79,8 +84,15 @@ describe('normalizeBaseUrl', () => {
 
 describe('BggClient rejects a malformed baseUrl at construction', () => {
     it('throws from CreateNew rather than on the first request', () => {
-        expect(() => BggClient.CreateNew({ apiKey: 'KEY', baseUrl: 'localhost:3000/bgg' }))
+        expect(() => BggClient.CreateNew({ fetch, apiKey: 'KEY', baseUrl: 'localhost:3000/bgg' }))
             .toThrow(/baseUrl must be an absolute http\(s\) URL/);
+    });
+
+    it('throws a BggValidationError for the client', () => {
+        expect(() => BggClient.CreateNew({ fetch, apiKey: 'KEY', baseUrl: 'https://u:s3cr3tpw@h/bgg' }))
+            .toThrow(BggValidationError);
+        expect(() => BggClient.CreateNew({ fetch, apiKey: 'KEY', baseUrl: 'https://u:s3cr3tpw@h/bgg' }))
+            .not.toThrow(/s3cr3tpw/);
     });
 });
 
@@ -90,14 +102,14 @@ describe('BggClient warns about an unencrypted baseUrl', () => {
     afterEach(() => warn.mockRestore());
 
     it('warns once, mentioning the token, for plain http to a remote host', () => {
-        BggClient.CreateNew({ apiKey: 'KEY', baseUrl: 'http://example.com/x' });
+        BggClient.CreateNew({ fetch, apiKey: 'KEY', baseUrl: 'http://example.com/x' });
         expect(warn).toHaveBeenCalledTimes(1);
         expect(String(warn.mock.calls[0][0])).toMatch(/unencrypted/);
     });
 
     it.each(['http://localhost:8080', 'http://127.0.0.1:8080', 'http://[::1]:8080', 'https://example.com/x'])(
         'does not warn for %s', (baseUrl) => {
-            BggClient.CreateNew({ apiKey: 'KEY', baseUrl });
+            BggClient.CreateNew({ fetch, apiKey: 'KEY', baseUrl });
             expect(warn).not.toHaveBeenCalled();
         });
 });

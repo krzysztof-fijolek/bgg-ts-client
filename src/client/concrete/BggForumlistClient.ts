@@ -7,6 +7,7 @@ import { IResponseParser } from "../../responseparser";
 import { FORUMLIST_QUERY_LIMIT } from "../../constants";
 import { IBggForumlistClient } from "../interface/IBggClients";
 import { PaginatedBggClient } from "./PaginatedBggClient";
+import type { EndpointContext } from "./BaseBggClient";
 
 export class BggForumlistClient
     extends PaginatedBggClient<IForumlistRequest, BggForumlistDto>
@@ -16,8 +17,9 @@ export class BggForumlistClient
         fetcher: IFetcher<string, string>,
         responseParser: IResponseParser<string, any>,
         dtoParser: IDtoParser<BggForumlistDto[]>,
-        paginator: IRequestPaginator
+        paginator: IRequestPaginator,
+        context?: EndpointContext
     ) {
-        super('forumlist', FORUMLIST_QUERY_LIMIT, builder, fetcher, responseParser, dtoParser, paginator);
+        super('forumlist', FORUMLIST_QUERY_LIMIT, builder, fetcher, responseParser, dtoParser, paginator, context);
     }
 }

@@ -4,7 +4,7 @@ import { IQueryBuilder } from "../../query";
 import { IHotRequest } from "../../request";
 import { IResponseParser } from "../../responseparser";
 import { IBggHotClient } from "../interface";
-import { BaseBggClient } from "./BaseBggClient";
+import { BaseBggClient, EndpointContext } from "./BaseBggClient";
 
 export class BggHotClient
     extends BaseBggClient<IHotRequest, BggHotDto[]>
@@ -13,8 +13,9 @@ export class BggHotClient
         builder: IQueryBuilder<IHotRequest>,
         fetcher: IFetcher<string, string>,
         responseParser: IResponseParser<string, any>,
-        dtoParser: IDtoParser<BggHotDto[]>
+        dtoParser: IDtoParser<BggHotDto[]>,
+        context?: EndpointContext
     ) {
-        super('hot', builder, fetcher, responseParser, dtoParser);
+        super('hot', builder, fetcher, responseParser, dtoParser, context);
     }
 }

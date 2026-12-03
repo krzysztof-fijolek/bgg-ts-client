@@ -1,3 +1,6 @@
+import type { RequestOptions } from '../../client/dto/RequestOptions';
+
+/** Internal: one link of the transport chain (Retrying → Text). */
 export interface IFetcher<Q, D> {
     /**
      * API host that clients prepend to their endpoint name. Optional so that
@@ -6,6 +9,6 @@ export interface IFetcher<Q, D> {
      */
     readonly baseUrl?: string;
 
-    doFetch(query: Q): Promise<D>;
+    /** `options` are the caller's per-call options; each link passes them on unchanged. */
+    doFetch(query: Q, options: RequestOptions): Promise<D>;
 }
-
