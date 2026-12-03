@@ -267,11 +267,11 @@ Every option is optional. Option types are checked when the client is built; a w
 | `cookie` | `string` | none | 0.3 | Sent as `Cookie`. Turns the cache off. |
 | `baseUrl` | `string` | `BGG_API_BASE_URL` (`'https://boardgamegeek.com/xmlapi2'`) | 1.0 | Root of XML API v2. An absolute `http(s)` URL with no query string, fragment or userinfo; trailing slashes are dropped. Requests go to `${baseUrl}/${endpoint}?${query}`. Plain `http` to a host other than a loopback address logs a warning. |
 | `fetch` | `FetchLike` | `globalThis.fetch`, looked up on each call | 1.0 | Native `fetch`, undici and node-fetch v3 all fit. Also the supported mocking seam. |
-| `headers` | `Record<string, string>` | none | 1.0 | Extra headers on every request. `Authorization`, `Cookie` and `User-Agent` (any letter case) are ignored here. |
+| `headers` | `Record<string, string>` | none | 1.0 | Extra headers on every request. `Authorization`, `Cookie` and `User-Agent` (any letter case) are ignored here. An invalid header name throws. |
 | `userAgent` | `string \| false` | `bgg-ts-client/<VERSION>` | 1.0 | Sent from server runtimes only, never from browsers or web workers. `false` sends none. |
-| `timeoutMs` | `number` | `30000` | 1.0 | Per attempt. `0` disables it. |
+| `timeoutMs` | `number` | `30000` | 1.0 | Per attempt. `0` disables it. At most `2147483647` (the timer limit). |
 | `signal` | `AbortSignal` | none | 1.0 | Client-wide cancellation. Once it aborts, every call rejects with `kind 'aborted'`. |
-| `retry` | `RetryOptions` | see [Retries](#retries) | 0.3 | Per-bucket overrides; omitted fields keep their defaults. |
+| `retry` | `RetryOptions` | see [Retries](#retries) | 0.3 | Per-bucket overrides; omitted or `undefined` fields keep their defaults. `maxAttempts` must be a non-negative integer, the delays non-negative numbers. |
 | `retry.maxRetryAfterMs` | `number` | `60000` | 1.0 | A 429/503 whose `Retry-After` is longer rejects at once instead of waiting. |
 | `throttle` | `ThrottleOptions \| Limiter \| false` | the shared 500 ms limiter for this `baseUrl` | 1.0 | `{ minIntervalMs }`: a private limiter. A `Limiter`: used as given. `false`: no throttle. |
 | `throttle.minIntervalMs` | `number` | `500` | 1.0 | Minimum gap between request starts. |
@@ -285,14 +285,14 @@ Every option is optional. Option types are checked when the client is built; a w
 
 ### `RequestOptions` (per call)
 
-The second argument of every `query`, and part of the options of `queryWithProgress`, `iterate` and `queryAll`.
+The second argument of every `query`, and part of the options of `queryWithProgress`, `iterate` and `queryAll`. A value of the wrong type rejects with `kind 'validation'` before any request.
 
 | Option | Type | Default | Since | Notes |
 |---|---|---|---|---|
 | `apiKey` | `string` | the client's `apiKey` | 1.0 | For this call only. A blank value counts as absent. |
 | `cookie` | `string` | the client's `cookie` | 1.0 | For this call only; turns the cache off for it. |
 | `signal` | `AbortSignal` | none | 1.0 | Cancels this call (`kind 'aborted'`). |
-| `timeoutMs` | `number` | the client's `timeoutMs` | 1.0 | Per attempt; `0` disables it. |
+| `timeoutMs` | `number` | the client's `timeoutMs` | 1.0 | Per attempt; `0` disables it. At most `2147483647`. |
 | `cache` | `boolean` | use the client's cache | 1.0 | `false` skips the cache (no read, no write). `true` does nothing when no cache is configured. |
 
 ### `ProgressOptions` (for `queryWithProgress`)
@@ -872,7 +872,7 @@ Transient failures are retried automatically, each kind from its own budget:
 | `serverError` | other HTTP 5xx | 1000 | 10000 | 3 |
 | `networkError` | `BggNetworkError` and per-attempt timeouts | 1000 | 10000 | 3 |
 
-- `maxAttempts` counts **retries after the first attempt**. `maxAttempts: 0` turns a bucket's retries off.
+- `maxAttempts` counts **retries after the first attempt**. `maxAttempts: 0` turns a bucket's retries off. A field left `undefined` keeps its default, so `maxAttempts: process.env.X ? Number(process.env.X) : undefined` is safe; `NaN`, a negative or a fractional count throws at construction.
 - Each retry waits `min(baseDelayMs × 2^n, maxDelayMs)`, ±25 % jitter. A longer `Retry-After` from BGG wins, up to `retry.maxRetryAfterMs` (default 60 000).
 - On a 429/503 whose `Retry-After` is longer than `maxRetryAfterMs`, the call rejects at once with `kind 'rate-limited'` instead of sleeping.
 - When a bucket runs out, the call rejects with `rate-limited`, `queued-timeout`, `server`, `network` or `timeout`.

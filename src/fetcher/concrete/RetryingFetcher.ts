@@ -16,7 +16,7 @@ import {
   BggQueuedError,
   BggRequestTimeoutError,
 } from '../../errors';
-import { normalizeBaseUrl } from '../../constants';
+import { MAX_TIMER_MS, normalizeBaseUrl } from '../../constants';
 
 type Bucket = 'queued' | 'rateLimited' | 'serverError' | 'networkError';
 
@@ -156,10 +156,11 @@ export class RetryingFetcher implements IFetcher<string, string> {
         cleanup();
         reject(abortReason(firstAborted(sources) as AbortSignal));
       };
+      // A Retry-After beyond the timer limit (with maxRetryAfterMs raised) would otherwise fire after 1 ms.
       const timer = setTimeout(() => {
         cleanup();
         resolve();
-      }, ms);
+      }, Math.min(ms, MAX_TIMER_MS));
       for (const source of sources) source.addEventListener('abort', onAbort, { once: true });
     });
   }

@@ -3,6 +3,18 @@ export const BGG_API_BASE_URL = 'https://boardgamegeek.com/xmlapi2';
 /** Per-attempt request timeout when none is configured. */
 export const DEFAULT_TIMEOUT_MS = 30_000;
 
+/**
+ * The longest delay `setTimeout` honours (2^31 - 1 ms, about 24.8 days). A
+ * longer one fires after 1 ms, so a timeout or back-off above it is refused
+ * (options) or capped (a server's Retry-After).
+ */
+export const MAX_TIMER_MS = 2_147_483_647;
+
+/** An HTTP header name: an RFC 7230 token. `fetch` throws on anything else, on every attempt. */
+export function isValidHeaderName(name: string): boolean {
+    return /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name);
+}
+
 /** Registrable domains whose hosts require an application token. */
 const BGG_DOMAINS = ['boardgamegeek.com', 'rpggeek.com', 'videogamegeek.com', 'geekdo.com'];
 

@@ -128,7 +128,9 @@ The 25th item of the 1.0 plan is a documentation fix to 0.3.0: see the new
   `apiKey`, `cookie`, `signal`, `timeoutMs`, `cache`.
 - **Client options:** `baseUrl` (from the 0.4 work), `fetch`, `headers`,
   `userAgent`, `timeoutMs`, `signal`, `throttle`, `cache`, `parse`, and
-  `retry.maxRetryAfterMs`. Option types are validated at construction
+  `retry.maxRetryAfterMs`. Option types (each retry bucket field, header names,
+  timeouts up to the 2^31-1 ms timer limit) are validated at construction, and
+  per-call options before any request
   (`BggValidationError`, `kind 'validation'`). A plain-`http` `baseUrl` to a
   non-loopback host logs a warning.
 - **Opt-in response cache:** `CacheAdapter` (structurally compatible with

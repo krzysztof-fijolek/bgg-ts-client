@@ -5,7 +5,7 @@ import { IQueryBuilder } from "../../query";
 import { IForumRequest } from "../../request";
 import { IResponseParser } from "../../responseparser";
 import { IBggForumClient } from "../interface";
-import type { IterateOptions, RequestOptions } from "../dto/RequestOptions";
+import type { IterateOptions } from "../dto/RequestOptions";
 import { SingleEntityBggClient, EndpointContext } from "./BaseBggClient";
 
 const PAGE_SIZE = 50;
@@ -25,15 +25,15 @@ export class BggForumClient
 
     /** Every forum thread, page after page; each page goes through `query`. */
     iterate(request: IForumRequest, options?: IterateOptions): AsyncIterableIterator<BggForumThreadDto> {
-        const { maxPages, ...callOptions } = options ?? {};
+        const { maxPages, callOptions, startPage } = this.iterateSetup(request, options);
         return walkPages<IForumRequest, BggForumDto | undefined, BggForumThreadDto>({
             endpoint: this.endpointName,
             pageSize: PAGE_SIZE,
-            fetchPage: (req, page) => this.query({ ...req, page }, callOptions as RequestOptions),
+            fetchPage: (req, page) => this.query({ ...req, page }, callOptions),
             getItems: (page) => page?.threads ?? [],
             itemKey: (item) => item.id,
             getTotal: (page) => page?.numthreads,
-        }, request, request.page ?? 1, maxPages);
+        }, request, startPage, maxPages);
     }
 
     async queryAll(request: IForumRequest, options?: IterateOptions): Promise<BggForumThreadDto[]> {

@@ -4,10 +4,10 @@ import type { DeferredFetch, IFetcher } from "../../fetcher";
 import { cookieSecrets } from "../../fetcher/concrete/redact";
 import { abortReason, firstAborted } from "../../fetcher/concrete/abort";
 import { IQueryBuilder } from "../../query";
-import { validateRequest } from "../../query/validateRequest";
+import { validateRequest, validateRequestOptions } from "../../query/validateRequest";
 import { IResponseParser } from "../../responseparser";
 import { hasUnsafeHeaderChars, isBggHost, normalizeBaseUrl, resolveApiKey, unsafeHeaderValueMessage } from "../../constants";
-import type { RequestOptions } from "../dto/RequestOptions";
+import type { IterateOptions, RequestOptions } from "../dto/RequestOptions";
 
 /**
  * Client-wide settings an endpoint client enforces itself, above the fetcher
@@ -60,6 +60,23 @@ export abstract class BaseBggClient<TRequest extends object, TParsed, TResponse 
             this.validate(request);
             return this.toResponse(await this.internalQuery(request, callOptions), request);
         }, callOptions);
+    }
+
+    /**
+     * The synchronous part of `iterate()`: the per-call options and the
+     * request are checked here, before anything is fetched, so `iterate()`
+     * throws (and `queryAll` rejects with) a BggValidationError, never a raw
+     * TypeError.
+     */
+    protected iterateSetup(request: TRequest, options: IterateOptions | undefined): {
+        maxPages: number | undefined;
+        callOptions: RequestOptions;
+        startPage: number;
+    } {
+        validateRequestOptions(this.endpointName, options);
+        this.validate(request);
+        const { maxPages, ...callOptions } = options ?? {};
+        return { maxPages, callOptions, startPage: (request as { page?: number }).page ?? 1 };
     }
 
     /** Shapes the parsed DTO into what `query` resolves to. The default passes it through. */
@@ -124,6 +141,7 @@ export abstract class BaseBggClient<TRequest extends object, TParsed, TResponse 
      * `fetch` is never invoked).
      */
     private preflight(url: string, options: RequestOptions): void {
+        validateRequestOptions(this.endpointName, options);
         const context = this.context;
         const aborted = firstAborted([options.signal, context?.signal]);
         if (aborted) throw abortReason(aborted);

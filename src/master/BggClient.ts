@@ -13,7 +13,7 @@ import { GenericQueryBuilder } from "../query";
 import { IFamilyRequest, IForumlistRequest, IThingRequest, IForumRequest, IThreadRequest, IUserRequest, IGuildRequest, IPlaysRequest, ICollectionRequest, ISearchRequest, IHotRequest } from "../request";
 import { IResponseParser, XmlResponseParser } from "../responseparser";
 import { BggValidationError } from "../errors";
-import { hasUnsafeHeaderChars, normalizeBaseUrl, unsafeHeaderValueMessage, warnIfInsecureBaseUrl } from "../constants";
+import { hasUnsafeHeaderChars, isValidHeaderName, MAX_TIMER_MS, normalizeBaseUrl, unsafeHeaderValueMessage, warnIfInsecureBaseUrl } from "../constants";
 
 /**
  * @description Expose all clients to interact with Bgg api.
@@ -127,14 +127,21 @@ export class BggClient {
             const h = opts.headers as unknown;
             if (typeof h !== 'object' || h === null || Array.isArray(h)) throw bad('headers', 'an object of string values');
             for (const [name, value] of Object.entries(h)) {
+                // fetch would throw on every attempt, and that TypeError is retried as a network error.
+                if (!isValidHeaderName(name)) {
+                    throw new BggValidationError('client', `headers: ${JSON.stringify(name)} is not a valid header name`);
+                }
                 if (typeof value !== 'string') throw bad(`headers["${name}"]`, 'a string');
             }
         }
         if (opts.userAgent !== undefined && typeof opts.userAgent !== 'string' && opts.userAgent !== false) {
             throw bad('userAgent', 'a string or false');
         }
-        if (opts.timeoutMs !== undefined && (typeof opts.timeoutMs !== 'number' || !Number.isFinite(opts.timeoutMs) || opts.timeoutMs < 0)) {
-            throw bad('timeoutMs', 'a non-negative number');
+        if (typeof opts.userAgent === 'string' && hasUnsafeHeaderChars(opts.userAgent)) {
+            throw new BggValidationError('client', unsafeHeaderValueMessage('userAgent'));
+        }
+        if (opts.timeoutMs !== undefined && !isTimerValue(opts.timeoutMs)) {
+            throw bad('timeoutMs', `a non-negative number up to ${MAX_TIMER_MS}`);
         }
         if (opts.signal !== undefined) {
             const sg = opts.signal as unknown as { aborted?: unknown; addEventListener?: unknown } | null;
@@ -144,6 +151,24 @@ export class BggClient {
         }
         if (opts.retry !== undefined && (typeof opts.retry !== 'object' || opts.retry === null || Array.isArray(opts.retry))) {
             throw bad('retry', 'an object');
+        }
+        for (const bucket of ['queued', 'rateLimited', 'serverError', 'networkError'] as const) {
+            const policy = (opts.retry as Record<string, unknown> | undefined)?.[bucket];
+            if (policy === undefined) continue;
+            if (typeof policy !== 'object' || policy === null || Array.isArray(policy)) {
+                throw bad(`retry.${bucket}`, 'an object');
+            }
+            // An undefined field keeps its default; anything else must be usable,
+            // or a NaN or negative budget would retry without end.
+            const { maxAttempts, baseDelayMs, maxDelayMs } = policy as Record<string, unknown>;
+            if (maxAttempts !== undefined && !(isTimerValue(maxAttempts) && Number.isInteger(maxAttempts))) {
+                throw bad(`retry.${bucket}.maxAttempts`, 'a non-negative integer');
+            }
+            for (const [field, value] of [['baseDelayMs', baseDelayMs], ['maxDelayMs', maxDelayMs]] as const) {
+                if (value !== undefined && !isTimerValue(value)) {
+                    throw bad(`retry.${bucket}.${field}`, `a non-negative number up to ${MAX_TIMER_MS}`);
+                }
+            }
         }
         const maxRetryAfterMs = (opts.retry as { maxRetryAfterMs?: unknown } | undefined)?.maxRetryAfterMs;
         if (maxRetryAfterMs !== undefined && (typeof maxRetryAfterMs !== 'number' || Number.isNaN(maxRetryAfterMs) || maxRetryAfterMs < 0)) {
@@ -226,6 +251,11 @@ const DEFAULT_CACHE_TTL_MS = 3_600_000;
 
 /** The URL alone: credentials travel in headers, so they never reach the key. */
 const defaultCacheKey = (url: string): string => 'bgg:' + url;
+
+/** A finite, non-negative number that setTimeout honours. */
+function isTimerValue(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= MAX_TIMER_MS;
+}
 
 /** A caller-supplied Limiter, as opposed to ThrottleOptions: it has `acquire`. */
 function isLimiter(throttle: object): throttle is Limiter {
