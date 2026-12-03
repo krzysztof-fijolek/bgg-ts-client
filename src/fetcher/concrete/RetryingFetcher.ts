@@ -7,7 +7,7 @@ import {
 import {
   BggApiError,
   BggRateLimitError,
-  BggTimeoutError,
+  BggQueuedError,
 } from '../../errors';
 import { normalizeBaseUrl } from '../../constants';
 
@@ -70,7 +70,7 @@ export class RetryingFetcher implements IFetcher<string, string> {
   }
 
   private exhaustionError(bucket: Bucket, url: string, err: unknown, attempts: number): Error {
-    if (bucket === 'queued') return new BggTimeoutError(url, attempts);
+    if (bucket === 'queued') return new BggQueuedError(url, attempts);
     if (bucket === 'rateLimited') {
       const raw = err as RawHttpError;
       return new BggRateLimitError(raw.status, url, raw.retryAfterMs, attempts);

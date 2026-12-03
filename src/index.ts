@@ -21,7 +21,15 @@ export {
   BggParseError,
   BggTimeoutError,
   BggRateLimitError,
+  BggAuthError,
+  BggBlockedError,
+  BggQueuedError,
+  BggRequestTimeoutError,
+  BggNetworkError,
+  BggValidationError,
+  BggAbortError,
 } from "./errors";
+export type { BggErrorKind, BggParseErrorReason } from "./errors";
 
 // Options accepted by BggClient.Create / BggClient.CreateNew.
 export type { BggClientOptions } from "./client/dto/BggClientOptions";
