@@ -71,7 +71,7 @@ export class BggClient {
         const responseParser: IResponseParser<string, any> = new XmlResponseParser(options.parse);
         const paginator: IRequestPaginator = new RequestPaginator();
         // Enforced by every endpoint client before the fetcher chain.
-        const context: EndpointContext = { apiKey: options.apiKey, signal: options.signal };
+        const context: EndpointContext = { apiKey: options.apiKey, cookie: options.cookie, signal: options.signal };
 
         this.thing = new BggThingClient(new GenericQueryBuilder<IThingRequest>(), fetcher, responseParser, new BggThingDtoParser(), paginator, context);
         this.family = new BggFamilyClient(new GenericQueryBuilder<IFamilyRequest>(), fetcher, responseParser, new BggFamilyDtoParser(), paginator, context);

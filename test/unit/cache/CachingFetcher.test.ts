@@ -267,8 +267,6 @@ describe('does not cache non-xml or error bodies', () => {
         ['a BOM and declaration before <errors>', '\uFEFF<?xml version="1.0"?>\n  <errors>\n<error/></errors>'],
         ['upper-case <ERROR>', '  <ERROR>boom</ERROR>'],
         ['a BOM before HTML', '\uFEFF<html><body>x</body></html>'],
-        ['truncated XML', '<?xml version="1.0"?><items total="1"><item id="1"><name value="x"/>'],
-        ['mismatched tags', '<items><item id="1"></items>'],
     ])('%s is never written (fetcher level)', async (_label, body) => {
         const { inner } = innerReturning(body);
         const adapter = spyAdapter();
@@ -276,6 +274,36 @@ describe('does not cache non-xml or error bodies', () => {
         await expect(caching(inner, adapter).doFetch('https://boardgamegeek.com/xmlapi2/hot', {})).resolves.toBe(body);
 
         expect(adapter.setItem).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['an unclosed comment', '<?xml version="1.0"?><items><item id="1"/><!-- x'],
+        ['an unclosed CDATA section', '<items><item id="1"><![CDATA[ x'],
+    ])('%s: the response parser rejects it, so the client never writes it', async (_label, body) => {
+        const fetch = mockFetch(() => Promise.resolve(response({ body })));
+        const adapter = spyAdapter();
+        const client = build({ fetch, cache: { adapter } });
+
+        const err = await rejectionOf<BggClientError>(client.hot.query(hot));
+        await client.hot.query(hot).catch(() => undefined);
+
+        expect(err.kind).toBe('parse');
+        expect(adapter.setItem).not.toHaveBeenCalled();
+        expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('fetcher level: doFetchDeferred writes nothing until commit(), and once', async () => {
+        const { inner } = innerReturning(EMPTY_HOT_XML);
+        const adapter = spyAdapter();
+        const fetcher = caching(inner, adapter);
+
+        const fetched = await fetcher.doFetchDeferred('https://boardgamegeek.com/xmlapi2/hot', {});
+        expect(fetched.body).toBe(EMPTY_HOT_XML);
+        expect(adapter.setItem).not.toHaveBeenCalled();
+
+        fetched.commit();
+        fetched.commit();
+        expect(adapter.setItem).toHaveBeenCalledTimes(1);
     });
 
     it('an element that merely starts with "error" is still cached', async () => {

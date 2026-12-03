@@ -1,6 +1,7 @@
 import { IDtoParser } from "../../dto";
 import { BggAbortError, BggAuthError, BggClientError, BggValidationError } from "../../errors";
-import { IFetcher } from "../../fetcher";
+import type { DeferredFetch, IFetcher } from "../../fetcher";
+import { cookieSecrets } from "../../fetcher/concrete/redact";
 import { abortReason, firstAborted } from "../../fetcher/concrete/abort";
 import { IQueryBuilder } from "../../query";
 import { validateRequest } from "../../query/validateRequest";
@@ -16,6 +17,8 @@ import type { RequestOptions } from "../dto/RequestOptions";
 export interface EndpointContext {
     /** The client key; a call with no key resolved to a BGG host is refused. */
     readonly apiKey?: string;
+    /** The client cookie; masked, with the key, out of errors built from a response body. */
+    readonly cookie?: string;
     /** Client-wide cancellation. */
     readonly signal?: AbortSignal;
 }
@@ -92,9 +95,26 @@ export abstract class BaseBggClient<TRequest extends object, TParsed, TResponse 
         const querystring = this.builder.build(request);
         const url = `${this.resource}?${querystring}`;
         this.preflight(url, options);
-        const xml = await this.fetcher.doFetch(url, options);
-        const jsonData = await this.responseParser.parseResponse(xml, { url });
-        return this.dtoParser.parse(jsonData);
+        const fetched = await this.fetchDeferred(url, options);
+        const root = ENDPOINT_ROOTS[this.endpointName];
+        const jsonData = await this.responseParser.parseResponse(fetched.body, {
+            url,
+            secrets: [
+                resolveApiKey(options.apiKey, this.context?.apiKey),
+                ...cookieSecrets(options.cookie ?? this.context?.cookie),
+            ],
+            root,
+            errorRootIsNotFound: ERROR_ROOT_IS_NOT_FOUND.has(this.endpointName),
+        });
+        const parsed = this.dtoParser.parse(jsonData);
+        // Cached only now, and only the endpoint's data: not a not-found <error>.
+        if (root === undefined || jsonData?.[root] !== undefined) fetched.commit();
+        return parsed;
+    }
+
+    private async fetchDeferred(url: string, options: RequestOptions): Promise<DeferredFetch<string>> {
+        if (this.fetcher.doFetchDeferred) return this.fetcher.doFetchDeferred(url, options);
+        return { body: await this.fetcher.doFetch(url, options), commit: () => undefined };
     }
 
     /**
@@ -121,6 +141,24 @@ export abstract class BaseBggClient<TRequest extends object, TParsed, TResponse 
         }
     }
 }
+
+/** The root element each endpoint answers with; any other root rejects (see XmlResponseParser). */
+const ENDPOINT_ROOTS: Readonly<Record<string, string>> = {
+    thing: 'items',
+    family: 'items',
+    hot: 'items',
+    search: 'items',
+    collection: 'items',
+    plays: 'plays',
+    user: 'user',
+    guild: 'guild',
+    forum: 'forum',
+    forumlist: 'forums',
+    thread: 'thread',
+};
+
+/** Endpoints where BGG's root `<error message="…"/>` means "not found" (verified live, plan Task 4c). */
+const ERROR_ROOT_IS_NOT_FOUND: ReadonlySet<string> = new Set(['thread', 'guild']);
 
 /**
  * forumlist, forum, thread, user and guild: one id or name per request, so

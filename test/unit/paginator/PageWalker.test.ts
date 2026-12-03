@@ -168,9 +168,14 @@ describe('forum.iterate', () => {
         expect(fetch).toHaveBeenCalledTimes(1);
     });
 
-    it('an unknown forum (undefined page) yields nothing', async () => {
-        const fetch = paged({ 1: xml(`<error message='Not Found' />`) });
+    it('an undefined forum page (no id) yields nothing', async () => {
+        const fetch = paged({ 1: xml(`<forum termsofuse="x"></forum>`) });
         expect(await make(fetch).forum.queryAll({ id: 999 })).toEqual([]);
+    });
+
+    it("an unknown guild (BGG's root <error>) yields nothing", async () => {
+        const fetch = paged({ 1: xml(`<error message='Not Found' />`) });
+        expect(await make(fetch).guild.queryAll({ id: 999 })).toEqual([]);
     });
 });
 

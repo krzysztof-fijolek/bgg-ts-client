@@ -70,7 +70,7 @@ The token is sent as `Authorization: Bearer <apiKey>`.
 
 > **Warning:** a token shipped to a browser is visible to anyone who uses the page (DevTools, the network tab, the bundle). Never put it in client code or in a public build variable such as `NEXT_PUBLIC_*` or `VITE_*`. Browsers go through your proxy.
 
-Tokens and cookies never appear in error messages, in `bodyPreview`, in `url` or in cache keys.
+Tokens and cookies never appear in error messages, in `bodyPreview`, in `url` or in cache keys, even when a proxy echoes the request back in its reply. The whole `Cookie` value is masked, and so is each cookie's own value of 4 characters or more; a shorter value is masked only where it appears inside the whole header.
 
 **Cookie (private collections).** `cookie` is sent as a `Cookie` header, for data that only a signed-in user can see (such as `showprivate: 1` on a collection). It works client-wide or per call. A request that carries a cookie is never cached. Keep cookies on the server: browsers do not send cross-origin cookies for `boardgamegeek.com`.
 
@@ -155,11 +155,12 @@ Each endpoint is a property of the client, named after the BGG endpoint. Every o
 **Not found is `undefined`, not an error.** BGG signals a missing entity in several ways; the client turns each into the same result:
 
 - `thing` and `family`: a single unknown id resolves to `undefined`; unknown ids in an array are left out. An id array comes back in request order, each id once.
-- `thread` and `guild`: BGG's `<error>` reply ("Thread Not Found", "Guild not found") resolves to `undefined`.
+- `thread` and `guild`: BGG's `<error>` reply ("Thread Not Found", "Not Found") resolves to `undefined`.
 - `user`: BGG answers an unknown name with HTTP 404, which resolves to `undefined`. This is the only endpoint where a 404 means "not found"; elsewhere it is an `http` error.
 - `forum`: BGG answers an unknown forum id with its HTML home page, so the call **rejects with `kind 'non-xml'`**. It does not resolve to `undefined`, because an HTML reply is also what a Cloudflare challenge or a broken proxy looks like.
 - `forumlist`: BGG answers any id with its default list of forums, so an unknown id cannot be detected.
-- `collection`, `plays`, `search`: BGG's `<errors>` document (for example "Invalid username specified") rejects with `kind 'bgg-error'`.
+- `collection`, `plays`, `search`: BGG's `<errors>` document (for example "Invalid username specified") rejects with `kind 'bgg-error'`, and so do its `<error message="…"/>` and `<div class="messagebox error">` replies.
+- On any endpoint, a 200 XML reply whose root element is not the endpoint's (`<items>`, `<plays>`, `<guild>`, …) rejects with `kind 'parse'` rather than resolving to an empty result. A root `<error>` is `bgg-error`, except on `thread` and `guild`, where it means not found.
 
 ### thing
 
@@ -756,9 +757,9 @@ Every rejection from `query`, `queryWithProgress`, `iterate` and `queryAll` is a
 | `queued-timeout` | `BggQueuedError` (`attempts`) | BGG kept answering 202 ("queued") until the `queued` retries ran out | yes | Try again later; large collections take a while. |
 | `server` | `BggApiError` with status ≥ 500 | Server errors after the `serverError` retries | yes | Try again later. |
 | `http` | `BggApiError` | Any other HTTP status, such as 400 or 404 | no | Check the request; the body is in `bodyPreview`. |
-| `bgg-error` | `BggApiError` with status 200 | BGG answered with an `<errors>` document (for example "Invalid username specified") | no | Read `err.cause.message`; fix the parameters. |
+| `bgg-error` | `BggApiError` with status 200 | BGG answered with an `<errors>` or `<error>` document (for example "Invalid username specified") | no | Read `err.cause.message`; fix the parameters. |
 | `non-xml` | `BggParseError` (`reason: 'non-xml'`, `bodyKind: 'html' \| 'text'`) | A 200 reply that is HTML or text: a Cloudflare challenge, a maintenance page, a broken proxy, an unknown forum id | no | Check `baseUrl` and your proxy; try again later. |
-| `parse` | `BggParseError` (`reason: 'empty' \| 'malformed'`) | An empty or malformed XML body | no | Report it, with `bodyPreview`. |
+| `parse` | `BggParseError` (`reason: 'empty' \| 'malformed'`) | An empty or malformed XML body, or XML whose root element is not the endpoint's | no | Report it, with `bodyPreview`. |
 | `timeout` | `BggRequestTimeoutError` (`timeoutMs`) | Every attempt timed out (`timeoutMs`) | yes | Try again later, or raise `timeoutMs`. |
 | `network` | `BggNetworkError` (original error on its `cause`) | DNS, connection or TLS failures after the `networkError` retries | yes | Check connectivity; try again later. |
 | `aborted` | `BggAbortError` (the envelope; raw reason on `reason`) | Your per-call or client-wide `signal` aborted | no | Nothing: you asked for it. |
@@ -920,7 +921,7 @@ export const bgg = BggClient.Create({
 How it behaves:
 
 - **Private requests are never cached.** A request with a cookie (client-wide or per call) is neither read from nor written to the cache, because a cookie may unlock private data.
-- **Only good answers are stored:** XML bodies that are not BGG `<error>` / `<errors>` documents. A 202 ("queued"), any failure, and HTML or text bodies are never written.
+- **Only good answers are stored:** a body is written only after the response parser has accepted it as the endpoint's data, so the cache never parses anything itself. BGG `<error>` / `<errors>` documents (a not-found `<error>` included), a 202 ("queued"), any failure, and HTML or text bodies are never written.
 - **The key comes from the request URL only** (`'bgg:' + url` by default), so it never contains a token or cookie. The per-call `apiKey` does not change the key: BGG data is the same for every token. A call to a BGG host without a token is refused before the cache is consulted.
 - The adapter stores `{ v: 1, body, expiresAt }` (the raw XML). The TTL is passed to the adapter in **seconds** (`{ ttl }`, the unstorage convention); the client also checks `expiresAt` itself, so adapters may ignore it.
 - A cache hit skips both the throttle and the retry logic.

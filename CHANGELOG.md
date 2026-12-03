@@ -177,6 +177,16 @@ The 25th item of the 1.0 plan is a documentation fix to 0.3.0: see the new
   the body is only in `bodyPreview`. A `baseUrl` error never quotes userinfo.
 - **The `BggApiError` for an `<errors>` body carries the request URL** (it was
   `''`).
+- **Credentials are masked in errors built from a 200 reply too.** A proxy that
+  echoes the request in a 200 HTML, text, malformed-XML or `<errors>` reply no
+  longer leaks the token or cookie into `bodyPreview` or the message.
+- **A 200 XML reply with the wrong root element rejects.** An `<error>` or BGG's
+  `<div class="messagebox error">` reply is `kind 'bgg-error'` (on `thread`
+  and `guild` a root `<error>` still means not found); any other foreign root is
+  `kind 'parse'`. It used to resolve to an empty result or `undefined`.
+- **The cache stores only what the response parser accepted**, after the parse,
+  so a cache miss no longer parses the body twice, and an error document behind
+  a comment or doctype is no longer stored.
 - **Unknown users.** BGG answers an unknown name with HTTP 404; `user.query`
   resolves to `undefined` for it.
 - **DTO fields that were never filled.** The `suggested_playerage` and

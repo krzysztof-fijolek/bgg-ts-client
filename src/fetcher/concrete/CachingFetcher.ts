@@ -1,9 +1,7 @@
-import type { IFetcher } from '../interface';
+import type { DeferredFetch, IFetcher } from '../interface';
 import type { RequestOptions } from '../../client/dto/RequestOptions';
 import type { CacheAdapter } from '../../cache/CacheAdapter';
-import { XMLParser } from 'fast-xml-parser';
 import { sniffBody } from '../../responseparser/sniffBody';
-import { CONTROL_CHARS } from '../../responseparser/controlChars';
 import { abortReason, linkSignals } from './abort';
 
 export interface CachingFetcherConfig {
@@ -40,8 +38,12 @@ const ERROR_BODY = /^\s*(<\?xml[^>]*>\s*)?<errors?[\s>]/i;
  *   BaseBggClient rejects it before the fetcher chain.
  * - A cookie (client-wide or per call) or per-call `cache: false` skips the
  *   cache entirely: a cookie may unlock private data.
- * - Only XML bodies that are not BGG error documents are written. Failures
- *   (a 202, a 5xx, a network error) throw below and never reach the write.
+ * - The write waits for `commit()` (see `doFetchDeferred`): the endpoint
+ *   client commits only a body that its response parser accepted as the
+ *   endpoint's data, so the cache never parses a body itself and never
+ *   stores an error document, whatever precedes its root. Bodies that are not
+ *   XML, and BGG error documents, are never written even when committed.
+ *   Failures (a 202, a 5xx, a network error) throw below and never reach it.
  * - An adapter that throws or rejects never fails the request: a failed read
  *   falls through to the network, a failed write is ignored.
  * - A slow adapter never holds a call hostage. A pending read is raced against
@@ -59,26 +61,37 @@ export class CachingFetcher implements IFetcher<string, string> {
     this.baseUrl = inner.baseUrl;
   }
 
+  /** Fetches and stores at once, with no parser verdict. The endpoint clients use `doFetchDeferred`. */
   async doFetch(url: string, options: RequestOptions): Promise<string> {
+    const fetched = await this.doFetchDeferred(url, options);
+    fetched.commit();
+    return fetched.body;
+  }
+
+  /** A hit, or the network's body with a `commit()` that stores it. */
+  async doFetchDeferred(url: string, options: RequestOptions): Promise<DeferredFetch<string>> {
     if (this.config.cookie !== undefined || options.cookie !== undefined || options.cache === false) {
-      return this.inner.doFetch(url, options);
+      return { body: await this.inner.doFetch(url, options), commit: noop };
     }
     let key: string;
     try {
       key = this.config.key(url);
     } catch {
-      return this.inner.doFetch(url, options);
+      return { body: await this.inner.doFetch(url, options), commit: noop };
     }
 
     const hit = await this.read(key, options.signal);
-    if (hit !== undefined) return hit;
+    if (hit !== undefined) return { body: hit, commit: noop };
 
     const body = await this.inner.doFetch(url, options);
-    if (this.config.ttlMs > 0 && isCacheable(body)) {
+    let committed = false;
+    const commit = () => {
+      if (committed || this.config.ttlMs <= 0 || !isStorable(body)) return;
+      committed = true;
       // Not awaited: write() never rejects, and a slow store must not delay the body.
       void this.write(key, body);
-    }
-    return body;
+    };
+    return { body, commit };
   }
 
   /**
@@ -137,15 +150,13 @@ function isLiveEntry(value: unknown): value is CacheEntry {
   );
 }
 
-const probe = new XMLParser({ ignoreAttributes: false });
+const noop = (): void => undefined;
 
-/** Only well-formed XML that the response parser will accept is stored; anything else would be replayed as a failure for the whole TTL. */
-function isCacheable(body: string): boolean {
-  if (sniffBody(body) !== 'xml' || ERROR_BODY.test(body)) return false;
-  try {
-    const parsed = probe.parse(body.replace(CONTROL_CHARS, ''), true);
-    return !(parsed && typeof parsed === 'object' && 'html' in parsed);
-  } catch {
-    return false;
-  }
+/**
+ * A cheap guard under the parser's verdict: never XML-looking HTML or text,
+ * never a BGG error document. Whether the body is the endpoint's data is
+ * decided by the response parser before `commit()`.
+ */
+function isStorable(body: string): boolean {
+  return sniffBody(body) === 'xml' && !ERROR_BODY.test(body);
 }
