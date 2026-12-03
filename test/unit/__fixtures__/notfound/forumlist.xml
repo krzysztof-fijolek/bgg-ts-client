@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<forums type="thing" id="999999999" termsofuse="https://boardgamegeek.com/xmlapi/termsofuse">
+	<forum id="2111052" groupid="0" title="Reviews" noposting="0" description="Post your game reviews in this forum.  &lt;A href=&quot;/thread/59278&quot;&gt;Click here for help on writing game reviews.&lt;/A&gt;" numthreads="0" numposts="0" lastpostdate="" />
+	<forum id="2111053" groupid="0" title="Sessions" noposting="0" description="Post your session reports here." numthreads="0" numposts="0" lastpostdate="" />
+	<forum id="2111054" groupid="0" title="General" noposting="0" description="Post any related article to this game here." numthreads="0" numposts="0" lastpostdate="" />
+	<forum id="2111055" groupid="0" title="GMs Only" noposting="0" description="Spoilers within--Players keep out!" numthreads="0" numposts="0" lastpostdate="" />
+	<forum id="2111056" groupid="0" title="Rules" noposting="0" description="Post any rules questions you have here." numthreads="0" numposts="0" lastpostdate="" />
+	<forum id="2111057" groupid="0" title="House Rules" noposting="0" description="" numthreads="0" numposts="0" lastpostdate="" />
+	<forum id="2111058" groupid="0" title="Strategy" noposting="0" description="Post strategy and tactics articles here." numthreads="0" numposts="0" lastpostdate="" />
+	<forum id="2111059" groupid="0" title="Plays/Fiction" noposting="0" description="Use this forum to post dramatization, fan fiction or playthroughs of the game" numthreads="0" numposts="0" lastpostdate="" />
+	<forum id="2111060" groupid="0" title="Modding" noposting="0" description="Post here mods request and discussions." numthreads="0" numposts="0" lastpostdate="" />
+	<forum id="2111061" groupid="0" title="Variants" noposting="0" description="Post variants to the game rules here." numthreads="0" numposts="0" lastpostdate="" />
+	<forum id="2111062" groupid="0" title="News" noposting="0" description="Post time sensitive announcements here." numthreads="0" numposts="0" lastpostdate="" />
+	<forum id="5454328" groupid="0" title="Crowdfunding" noposting="0" description="Post crowdfunding / preorder content here." numthreads="0" numposts="0" lastpostdate="" />
+	<forum id="2111063" groupid="0" title="Play By Forum" noposting="0" description="Run Play By Forum (PBF) games here." numthreads="0" numposts="0" lastpostdate="" />
+	<forum id="2111064" groupid="0" title="Find Players" noposting="0" description="Post here to find local gamers and to promote local events." numthreads="0" numposts="0" lastpostdate="" />
+</forums>

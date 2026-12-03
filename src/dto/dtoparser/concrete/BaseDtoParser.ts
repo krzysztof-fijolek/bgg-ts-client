@@ -39,3 +39,24 @@ export abstract class BaseListItemDtoParser<TItem> extends BaseDtoParser<TItem[]
   protected abstract extractData(parsedXml: any): any;
   protected abstract mapItem(raw: any): TItem;
 }
+
+/**
+ * A list parser for the endpoints that look an entity up by id or name. BGG
+ * marks an entity it does not have with an empty or absent `id`, or with an
+ * `<error>` child; such items are dropped, so a missing entity is simply not
+ * in the list.
+ */
+export abstract class BaseEntityDtoParser<TItem> extends BaseListItemDtoParser<TItem> {
+  parse(parsedXml: any): TItem[] {
+    return this.toArray(this.extractData(parsedXml))
+      .filter((raw) => !this.isMissing(raw))
+      .map((raw) => this.mapItem(raw));
+  }
+
+  private isMissing(raw: any): boolean {
+    if (raw === null || typeof raw !== 'object') return true;
+    if (raw.error !== undefined) return true;
+    const id = this.attr<string>(raw, 'id');
+    return id === undefined || String(id).trim() === '';
+  }
+}

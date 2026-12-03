@@ -9,8 +9,12 @@ import type { ProgressResponseDto } from "../dto/PaginationDto";
 import type { ProgressOptions, RequestOptions } from "../dto/RequestOptions";
 import { BaseBggClient, EndpointContext } from "./BaseBggClient";
 
-export abstract class PaginatedBggClient<TRequest extends IRequest, TItem>
-    extends BaseBggClient<TRequest, TItem[]> {
+/**
+ * thing and family. The response cardinality follows the request's `id`: one
+ * id resolves to that item or `undefined`, an id array to an array.
+ */
+export abstract class PaginatedBggClient<TRequest extends IRequest, TItem extends { id: number }>
+    extends BaseBggClient<TRequest, TItem[], TItem | TItem[] | undefined> {
 
     readonly paginator: IRequestPaginator;
     protected readonly queryLimit: number;
@@ -30,7 +34,10 @@ export abstract class PaginatedBggClient<TRequest extends IRequest, TItem>
         this.paginator = paginator;
     }
 
-    async query(request: TRequest, options?: RequestOptions): Promise<TItem[]> {
+    query(request: TRequest & { id: number }, options?: RequestOptions): Promise<TItem | undefined>;
+    query(request: TRequest & { id: number[] }, options?: RequestOptions): Promise<TItem[]>;
+    query(request: TRequest, options?: RequestOptions): Promise<TItem | TItem[] | undefined>;
+    async query(request: TRequest, options?: RequestOptions): Promise<TItem | TItem[] | undefined> {
         const callOptions = options ?? {};
         return this.guard(async () => {
             this.validate(request);
@@ -45,10 +52,29 @@ export abstract class PaginatedBggClient<TRequest extends IRequest, TItem>
                     const data = await this.internalQuery(page.request, callOptions);
                     collection.push(...data);
                 }
-                return collection;
+                return this.toResponse(collection, request);
             }
-            return this.internalQuery(request, callOptions);
+            return this.toResponse(await this.internalQuery(request, callOptions), request);
         }, callOptions);
+    }
+
+    /**
+     * An id array resolves to the items in request order, each id once, at its
+     * first position; ids BGG does not have are left out. A single id resolves
+     * to its item or `undefined`.
+     */
+    protected toResponse(items: TItem[], request: TRequest): TItem | TItem[] | undefined {
+        if (!Array.isArray(request.id)) return items[0];
+        const byId = new Map<number, TItem>();
+        for (const item of items) {
+            if (!byId.has(item.id)) byId.set(item.id, item);
+        }
+        const ordered: TItem[] = [];
+        for (const id of new Set(request.id)) {
+            const item = byId.get(id);
+            if (item) ordered.push(item);
+        }
+        return ordered;
     }
 
     async queryWithProgress(

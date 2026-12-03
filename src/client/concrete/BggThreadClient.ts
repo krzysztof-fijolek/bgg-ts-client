@@ -4,10 +4,10 @@ import { IQueryBuilder } from "../../query";
 import { IThreadRequest } from "../../request";
 import { IResponseParser } from "../../responseparser";
 import { IBggThreadClient } from "../interface";
-import { BaseBggClient, EndpointContext } from "./BaseBggClient";
+import { SingleEntityBggClient, EndpointContext } from "./BaseBggClient";
 
 export class BggThreadClient
-    extends BaseBggClient<IThreadRequest, BggThreadDto[]>
+    extends SingleEntityBggClient<IThreadRequest, BggThreadDto>
     implements IBggThreadClient {
     constructor(
         builder: IQueryBuilder<IThreadRequest>,

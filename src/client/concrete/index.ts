@@ -1,4 +1,4 @@
-export { BaseBggClient } from './BaseBggClient';
+export { BaseBggClient, SingleEntityBggClient } from './BaseBggClient';
 export { PaginatedBggClient } from './PaginatedBggClient';
 export { BggThingClient } from './BggThingClient';
 export { BggFamilyClient } from './BggFamilyClient';

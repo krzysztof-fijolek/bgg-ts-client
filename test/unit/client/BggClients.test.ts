@@ -146,13 +146,14 @@ describe('BggClients', () => {
         );
 
         test('should call dependency one times each', async () => {
-            dtoParserMock.prototype.parse.mockReturnValue([]);
-            const data: BggForumDto[] = await forumClient.query({ id: 19 });
+            const entity = { id: 1 } as BggForumDto;
+            dtoParserMock.prototype.parse.mockReturnValue([entity]);
+            const data: BggForumDto | undefined = await forumClient.query({ id: 19 });
 
             expect(textFetcherMock.prototype.doFetch).toHaveBeenCalledTimes(1);
             expect(xmlResponseParserMock.prototype.parseResponse).toHaveBeenCalledTimes(1);
             expect(dtoParserMock.prototype.parse).toHaveBeenCalledTimes(1);
-            expect(Array.isArray(data)).toBe(true);
+            expect(data).toBe(entity);
         });
 
         test('should call fetcher with the forum resource URL', async () => {
@@ -183,13 +184,14 @@ describe('BggClients', () => {
         );
 
         test('should call dependency one times each', async () => {
-            dtoParserMock.prototype.parse.mockReturnValue([]);
-            const data: BggThreadDto[] = await threadClient.query({ id: 1082079 });
+            const entity = { id: 1 } as BggThreadDto;
+            dtoParserMock.prototype.parse.mockReturnValue([entity]);
+            const data: BggThreadDto | undefined = await threadClient.query({ id: 1082079 });
 
             expect(textFetcherMock.prototype.doFetch).toHaveBeenCalledTimes(1);
             expect(xmlResponseParserMock.prototype.parseResponse).toHaveBeenCalledTimes(1);
             expect(dtoParserMock.prototype.parse).toHaveBeenCalledTimes(1);
-            expect(Array.isArray(data)).toBe(true);
+            expect(data).toBe(entity);
         });
 
         test('should call fetcher with the thread resource URL', async () => {
@@ -220,13 +222,14 @@ describe('BggClients', () => {
         );
 
         test('should call dependency one times each', async () => {
-            dtoParserMock.prototype.parse.mockReturnValue([]);
-            const data: BggUserDto[] = await userClient.query({ name: 'mattiabanned' });
+            const entity = { id: 1 } as BggUserDto;
+            dtoParserMock.prototype.parse.mockReturnValue([entity]);
+            const data: BggUserDto | undefined = await userClient.query({ name: 'mattiabanned' });
 
             expect(textFetcherMock.prototype.doFetch).toHaveBeenCalledTimes(1);
             expect(xmlResponseParserMock.prototype.parseResponse).toHaveBeenCalledTimes(1);
             expect(dtoParserMock.prototype.parse).toHaveBeenCalledTimes(1);
-            expect(Array.isArray(data)).toBe(true);
+            expect(data).toBe(entity);
         });
 
         test('should call fetcher with the user resource URL', async () => {
@@ -257,13 +260,14 @@ describe('BggClients', () => {
         );
 
         test('should call dependency one times each', async () => {
-            dtoParserMock.prototype.parse.mockReturnValue([]);
-            const data: BggGuildDto[] = await guildClient.query({ id: 1303, members: 1 });
+            const entity = { id: 1 } as BggGuildDto;
+            dtoParserMock.prototype.parse.mockReturnValue([entity]);
+            const data: BggGuildDto | undefined = await guildClient.query({ id: 1303, members: 1 });
 
             expect(textFetcherMock.prototype.doFetch).toHaveBeenCalledTimes(1);
             expect(xmlResponseParserMock.prototype.parseResponse).toHaveBeenCalledTimes(1);
             expect(dtoParserMock.prototype.parse).toHaveBeenCalledTimes(1);
-            expect(Array.isArray(data)).toBe(true);
+            expect(data).toBe(entity);
         });
 
         test('should call fetcher with the guild resource URL', async () => {

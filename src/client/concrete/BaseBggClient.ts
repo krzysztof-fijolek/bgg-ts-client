@@ -20,12 +20,16 @@ export interface EndpointContext {
     readonly signal?: AbortSignal;
 }
 
-export abstract class BaseBggClient<TRequest extends object, TResponse> {
+/**
+ * One endpoint. `TParsed` is what the DTO parser yields; `TResponse` is what
+ * `query` resolves to, shaped from it by `toResponse`.
+ */
+export abstract class BaseBggClient<TRequest extends object, TParsed, TResponse = TParsed> {
     readonly resource: string;
     readonly builder: IQueryBuilder<TRequest>;
     readonly fetcher: IFetcher<string, string>;
     readonly responseParser: IResponseParser<string, any>;
-    readonly dtoParser: IDtoParser<TResponse>;
+    readonly dtoParser: IDtoParser<TParsed>;
     protected readonly endpointName: string;
     protected readonly context: EndpointContext | undefined;
 
@@ -34,7 +38,7 @@ export abstract class BaseBggClient<TRequest extends object, TResponse> {
         builder: IQueryBuilder<TRequest>,
         fetcher: IFetcher<string, string>,
         responseParser: IResponseParser<string, any>,
-        dtoParser: IDtoParser<TResponse>,
+        dtoParser: IDtoParser<TParsed>,
         context?: EndpointContext
     ) {
         this.endpointName = endpointName;
@@ -49,10 +53,15 @@ export abstract class BaseBggClient<TRequest extends object, TResponse> {
 
     async query(request: TRequest, options?: RequestOptions): Promise<TResponse> {
         const callOptions = options ?? {};
-        return this.guard(() => {
+        return this.guard(async () => {
             this.validate(request);
-            return this.internalQuery(request, callOptions);
+            return this.toResponse(await this.internalQuery(request, callOptions), request);
         }, callOptions);
+    }
+
+    /** Shapes the parsed DTO into what `query` resolves to. The default passes it through. */
+    protected toResponse(parsed: TParsed, _request: TRequest): TResponse {
+        return parsed as unknown as TResponse;
     }
 
     /**
@@ -79,7 +88,7 @@ export abstract class BaseBggClient<TRequest extends object, TResponse> {
         validateRequest(this.endpointName, request as Record<string, unknown>);
     }
 
-    protected async internalQuery(request: TRequest, options: RequestOptions): Promise<TResponse> {
+    protected async internalQuery(request: TRequest, options: RequestOptions): Promise<TParsed> {
         const querystring = this.builder.build(request);
         const url = `${this.resource}?${querystring}`;
         this.preflight(url, options);
@@ -110,5 +119,17 @@ export abstract class BaseBggClient<TRequest extends object, TResponse> {
         if (!resolveApiKey(options.apiKey, context.apiKey) && isBggHost(url)) {
             throw new BggAuthError(url, 'missing-token');
         }
+    }
+}
+
+/**
+ * forumlist, forum, thread, user and guild: one id or name per request, so
+ * `query` resolves to that entity, or `undefined` when BGG does not have it
+ * (the parser drops not-found items).
+ */
+export abstract class SingleEntityBggClient<TRequest extends object, TItem>
+    extends BaseBggClient<TRequest, TItem[], TItem | undefined> {
+    protected toResponse(items: TItem[]): TItem | undefined {
+        return items[0];
     }
 }

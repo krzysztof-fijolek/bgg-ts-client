@@ -4,10 +4,10 @@ import { IQueryBuilder } from "../../query";
 import { IGuildRequest } from "../../request";
 import { IResponseParser } from "../../responseparser";
 import { IBggGuildClient } from "../interface";
-import { BaseBggClient, EndpointContext } from "./BaseBggClient";
+import { SingleEntityBggClient, EndpointContext } from "./BaseBggClient";
 
 export class BggGuildClient
-    extends BaseBggClient<IGuildRequest, BggGuildDto[]>
+    extends SingleEntityBggClient<IGuildRequest, BggGuildDto>
     implements IBggGuildClient {
     constructor(
         builder: IQueryBuilder<IGuildRequest>,

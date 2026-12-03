@@ -1,4 +1,4 @@
-import { BaseListItemDtoParser } from './BaseDtoParser';
+import { BaseEntityDtoParser } from './BaseDtoParser';
 import {
   BggPollDto,
   BggThingDto,
@@ -15,7 +15,7 @@ const KNOWN_CHILDREN = [
   'statistics', 'videos', 'comments', 'marketplacelistings', 'versions',
 ];
 
-export class BggThingDtoParser extends BaseListItemDtoParser<BggThingDto> {
+export class BggThingDtoParser extends BaseEntityDtoParser<BggThingDto> {
   protected extractData(parsed: any): any {
     return parsed?.items?.item;
   }

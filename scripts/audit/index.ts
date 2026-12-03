@@ -13,6 +13,7 @@
  * Run:
  *   yarn audit:bgg
  *   yarn audit:bgg -- --only thing,family,hot
+ *   yarn audit:bgg -- --notfound   # record not-found fixtures (notfound.ts)
  */
 
 import 'dotenv/config';
@@ -35,6 +36,7 @@ import {
   BggHotDtoParser,
 } from '../../src/dto';
 import { BGG_API_BASE_URL } from '../../src/constants';
+import { recordNotFound } from './notfound';
 
 interface EndpointSpec {
   name: string;
@@ -320,6 +322,10 @@ async function main(): Promise<void> {
 
   const onlyArg = process.argv.find((a) => a.startsWith('--only='));
   const onlyList = onlyArg ? onlyArg.slice('--only='.length).split(',') : null;
+  if (process.argv.includes('--notfound')) {
+    await recordNotFound(apiKey, cookie, onlyList);
+    return;
+  }
   const selected = onlyList
     ? ENDPOINTS.filter((e) => onlyList.includes(e.name))
     : ENDPOINTS;

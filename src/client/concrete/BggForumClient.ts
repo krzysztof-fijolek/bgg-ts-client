@@ -4,10 +4,10 @@ import { IQueryBuilder } from "../../query";
 import { IForumRequest } from "../../request";
 import { IResponseParser } from "../../responseparser";
 import { IBggForumClient } from "../interface";
-import { BaseBggClient, EndpointContext } from "./BaseBggClient";
+import { SingleEntityBggClient, EndpointContext } from "./BaseBggClient";
 
 export class BggForumClient
-    extends BaseBggClient<IForumRequest, BggForumDto[]>
+    extends SingleEntityBggClient<IForumRequest, BggForumDto>
     implements IBggForumClient {
     constructor(
         builder: IQueryBuilder<IForumRequest>,

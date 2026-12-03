@@ -1,7 +1,7 @@
-import { BaseListItemDtoParser } from './BaseDtoParser';
+import { BaseEntityDtoParser } from './BaseDtoParser';
 import { BggForumDto, BggForumThreadDto } from '../../concrete/BggForumDto';
 
-export class BggForumDtoParser extends BaseListItemDtoParser<BggForumDto> {
+export class BggForumDtoParser extends BaseEntityDtoParser<BggForumDto> {
   protected extractData(parsed: any): any {
     return parsed?.forum;
   }

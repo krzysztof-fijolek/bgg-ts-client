@@ -1,5 +1,5 @@
-import { BggThingClient, BggFamilyClient, BggForumlistClient, BggForumClient, BggThreadClient, BggUserClient, BggGuildClient, BggPlaysClient, BggCollectionClient, BggSearchClient, BggHotClient, IProgressCapability } from "../client";
-import type { EndpointClient } from "../client/interface/EndpointClients";
+import { BggThingClient, BggFamilyClient, BggForumlistClient, BggForumClient, BggThreadClient, BggUserClient, BggGuildClient, BggPlaysClient, BggCollectionClient, BggSearchClient, BggHotClient } from "../client";
+import type { EndpointClient, BatchEndpointClient } from "../client/interface/EndpointClients";
 import type { EndpointContext } from "../client/concrete/BaseBggClient";
 import { BggClientOptions } from "../client/dto/BggClientOptions";
 import { BggFamilyDtoParser, BggThingDtoParser, BggForumlistDtoParser, BggForumDtoParser, BggThreadDtoParser, BggUserDtoParser, BggGuildDtoParser, BggPlayDtoParser, BggCollectionDtoParser, BggSearchDtoParser, BggHotDtoParser } from "../dto";
@@ -18,15 +18,15 @@ import { hasUnsafeHeaderChars, normalizeBaseUrl, unsafeHeaderValueMessage, warnI
  */
 export class BggClient {
 
-    // Typed with the public endpoint interfaces. thing and family keep the
-    // array shape until Task 4c moves them to BatchEndpointClient.
-    readonly thing: EndpointClient<IThingRequest, BggThingDto[]> & IProgressCapability<IThingRequest, BggThingDto[]>;
-    readonly family: EndpointClient<IFamilyRequest, BggFamilyDto[]> & IProgressCapability<IFamilyRequest, BggFamilyDto[]>;
-    readonly forumlist: EndpointClient<IForumlistRequest, BggForumlistDto[]>;
-    readonly forum: EndpointClient<IForumRequest, BggForumDto[]>;
-    readonly thread: EndpointClient<IThreadRequest, BggThreadDto[]>;
-    readonly user: EndpointClient<IUserRequest, BggUserDto[]>;
-    readonly guild: EndpointClient<IGuildRequest, BggGuildDto[]>;
+    // Typed with the public endpoint interfaces (contract §1.4). plays, guild
+    // and forum move to PagedEndpointClient once iterate/queryAll exist.
+    readonly thing: BatchEndpointClient<IThingRequest, BggThingDto>;
+    readonly family: BatchEndpointClient<IFamilyRequest, BggFamilyDto>;
+    readonly forumlist: EndpointClient<IForumlistRequest, BggForumlistDto | undefined>;
+    readonly forum: EndpointClient<IForumRequest, BggForumDto | undefined>;
+    readonly thread: EndpointClient<IThreadRequest, BggThreadDto | undefined>;
+    readonly user: EndpointClient<IUserRequest, BggUserDto | undefined>;
+    readonly guild: EndpointClient<IGuildRequest, BggGuildDto | undefined>;
     readonly plays: EndpointClient<IPlaysRequest, BggPlaysDto>;
     /** @deprecated Use `plays`. The same object. */
     readonly play: EndpointClient<IPlaysRequest, BggPlaysDto>;

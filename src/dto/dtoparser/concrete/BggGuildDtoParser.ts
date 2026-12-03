@@ -1,7 +1,7 @@
-import { BaseListItemDtoParser } from './BaseDtoParser';
+import { BaseEntityDtoParser } from './BaseDtoParser';
 import { BggGuildDto } from '../../concrete/BggGuildDto';
 
-export class BggGuildDtoParser extends BaseListItemDtoParser<BggGuildDto> {
+export class BggGuildDtoParser extends BaseEntityDtoParser<BggGuildDto> {
   protected extractData(parsed: any): any {
     return parsed?.guild;
   }

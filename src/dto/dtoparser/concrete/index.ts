@@ -1,4 +1,4 @@
-export { BaseDtoParser, BaseListItemDtoParser } from './BaseDtoParser';
+export { BaseDtoParser, BaseListItemDtoParser, BaseEntityDtoParser } from './BaseDtoParser';
 export { BggThingDtoParser } from './BggThingDtoParser';
 export { BggFamilyDtoParser } from './BggFamilyDtoParser';
 export { BggForumlistDtoParser } from './BggForumlistDtoParser';

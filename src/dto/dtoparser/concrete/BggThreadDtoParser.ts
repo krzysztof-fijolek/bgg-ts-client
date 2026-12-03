@@ -1,7 +1,7 @@
-import { BaseListItemDtoParser } from './BaseDtoParser';
+import { BaseEntityDtoParser } from './BaseDtoParser';
 import { BggThreadDto, BggThreadArticleDto } from '../../concrete/BggThreadDto';
 
-export class BggThreadDtoParser extends BaseListItemDtoParser<BggThreadDto> {
+export class BggThreadDtoParser extends BaseEntityDtoParser<BggThreadDto> {
   protected extractData(parsed: any): any {
     return parsed?.thread;
   }
