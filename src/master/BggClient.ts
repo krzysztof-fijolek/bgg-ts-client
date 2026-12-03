@@ -38,7 +38,7 @@ export class BggClient {
 
     private constructor(options: BggClientOptions) {
         const baseUrl = normalizeBaseUrl(options.baseUrl);
-        warnIfInsecureBaseUrl(baseUrl);
+        warnIfInsecureBaseUrl(baseUrl, options.apiKey !== undefined || options.cookie !== undefined);
         const inner = new TextFetcher({
             apiKey: options.apiKey,
             cookie: options.cookie,

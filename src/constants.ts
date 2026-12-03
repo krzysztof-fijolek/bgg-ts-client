@@ -123,15 +123,22 @@ function redactUserinfo(value: string): string {
     return at === -1 ? value : `${scheme}***@${rest.slice(at + 1)}`;
 }
 
+/** Base URLs already warned about in this module copy: one warning per URL, not per Create(). */
+const warnedInsecure = new Set<string>();
+
 /**
- * Warns when the token would travel over plain http to a non-loopback host.
- * Call once per client construction, not from normalizeBaseUrl (which runs
- * several times per client).
+ * Warns when a client-wide token or cookie would travel over plain http to a
+ * non-loopback host. Silent for a client with no credentials (a proxy that
+ * adds the token itself), and once per baseUrl, since `Create()` may run per
+ * request. Call once per client construction, not from normalizeBaseUrl
+ * (which runs several times per client).
  */
-export function warnIfInsecureBaseUrl(normalizedBaseUrl: string): void {
+export function warnIfInsecureBaseUrl(normalizedBaseUrl: string, hasCredentials = true): void {
+    if (!hasCredentials || warnedInsecure.has(normalizedBaseUrl)) return;
     const { protocol, hostname } = new URL(normalizedBaseUrl);
     if (protocol !== 'http:') return;
     if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]') return;
+    warnedInsecure.add(normalizedBaseUrl);
     console.warn(
         `BggClient: baseUrl "${normalizedBaseUrl}" uses plain http, so the API token travels unencrypted. ` +
         'Use https unless this is a local development proxy.'

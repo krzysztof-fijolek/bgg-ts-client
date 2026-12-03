@@ -265,7 +265,7 @@ Every option is optional. Option types are checked when the client is built; a w
 |---|---|---|---|---|
 | `apiKey` | `string` | none | 0.2 (optional since 1.0) | Sent as `Authorization: Bearer <apiKey>`. Required at call time for BGG hosts ([Authentication](#authentication)). A blank value throws. |
 | `cookie` | `string` | none | 0.3 | Sent as `Cookie`. Turns the cache off. |
-| `baseUrl` | `string` | `BGG_API_BASE_URL` (`'https://boardgamegeek.com/xmlapi2'`) | 1.0 | Root of XML API v2. An absolute `http(s)` URL with no query string, fragment or userinfo; trailing slashes are dropped. Requests go to `${baseUrl}/${endpoint}?${query}`. Plain `http` to a host other than a loopback address logs a warning. |
+| `baseUrl` | `string` | `BGG_API_BASE_URL` (`'https://boardgamegeek.com/xmlapi2'`) | 1.0 | Root of XML API v2. An absolute `http(s)` URL with no query string, fragment or userinfo; trailing slashes are dropped. Requests go to `${baseUrl}/${endpoint}?${query}`. Plain `http` to a host other than a loopback address logs a warning (once per `baseUrl`, and only when the client has an `apiKey` or `cookie`). |
 | `fetch` | `FetchLike` | `globalThis.fetch`, looked up on each call | 1.0 | Native `fetch`, undici and node-fetch v3 all fit. Also the supported mocking seam. |
 | `headers` | `Record<string, string>` | none | 1.0 | Extra headers on every request. `Authorization`, `Cookie` and `User-Agent` (any letter case) are ignored here. An invalid header name throws. |
 | `userAgent` | `string \| false` | `bgg-ts-client/<VERSION>` | 1.0 | Sent from server runtimes only, never from browsers or web workers. `false` sends none. |
@@ -801,7 +801,7 @@ Error message text, stack traces and the order of internal retries are not part 
 
 ### The shared queue
 
-By default, every client in the process with the same `baseUrl` shares one `IntervalLimiter` that lets a request start every **500 ms**. The limiters live on `globalThis` (under `Symbol.for('bgg-ts-client.limiters')`), so even the ESM and CJS copies of the package share them.
+By default, every client in the process with the same `baseUrl` shares one `IntervalLimiter` that lets a request start every **500 ms**. Base URLs are compared by scheme, host and path, so the host's letter case and a default port (`:443`) do not make a second queue. The limiters live on `globalThis` (under `Symbol.for('bgg-ts-client.limiters')`), so even the ESM and CJS copies of the package share them.
 
 - Every attempt waits for a slot, retries included. A cache hit does not.
 - The queue is first in, first out. A call whose signal aborts while it waits leaves the queue at once, with `kind 'aborted'`.

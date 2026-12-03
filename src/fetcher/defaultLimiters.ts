@@ -15,10 +15,25 @@ export function getDefaultLimiter(normalizedBaseUrl: string): Limiter {
     limiters = new Map<string, Limiter>();
     store[LIMITERS] = limiters;
   }
-  let limiter = limiters.get(normalizedBaseUrl);
+  const key = limiterKey(normalizedBaseUrl);
+  let limiter = limiters.get(key);
   if (!limiter) {
     limiter = new IntervalLimiter({ minIntervalMs: DEFAULT_MIN_INTERVAL_MS });
-    limiters.set(normalizedBaseUrl, limiter);
+    limiters.set(key, limiter);
   }
   return limiter;
+}
+
+/**
+ * One key per host and path, however the URL is spelled: `new URL` lower-cases
+ * the scheme and host and drops a default port, so `https://BoardGameGeek.com:443/xmlapi2`
+ * shares the queue of `https://boardgamegeek.com/xmlapi2`. The path stays case-sensitive.
+ */
+function limiterKey(baseUrl: string): string {
+  try {
+    const url = new URL(baseUrl);
+    return `${url.protocol}//${url.host}${url.pathname.replace(/\/+$/, '')}`;
+  } catch {
+    return baseUrl;
+  }
 }

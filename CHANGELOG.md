@@ -136,7 +136,8 @@ The 25th item of the 1.0 plan is a documentation fix to 0.3.0: see the new
   timeouts up to the 2^31-1 ms timer limit) are validated at construction, and
   per-call options before any request
   (`BggValidationError`, `kind 'validation'`). A plain-`http` `baseUrl` to a
-  non-loopback host logs a warning.
+  non-loopback host logs a warning, once per `baseUrl`, when the client has an
+  `apiKey` or `cookie`.
 - **Opt-in response cache:** `CacheAdapter` (structurally compatible with
   unstorage's `Storage`), `MemoryCache` (LRU, `maxEntries` default 1000,
   `clear()`), `CacheOptions` (`adapter`, `ttlMs` default 1 h, `key`). Requests

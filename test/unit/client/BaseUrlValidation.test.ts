@@ -107,6 +107,21 @@ describe('BggClient warns about an unencrypted baseUrl', () => {
         expect(String(warn.mock.calls[0][0])).toMatch(/unencrypted/);
     });
 
+    it('does not warn when the client sends no credentials', () => {
+        BggClient.Create({ fetch, baseUrl: 'http://bgg-proxy.internal:8080' });
+        expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('warns for a cookie-only client too', () => {
+        BggClient.Create({ fetch, cookie: 'a=b', baseUrl: 'http://cookie-proxy.example.com' });
+        expect(warn).toHaveBeenCalledTimes(1);
+    });
+
+    it('warns once per baseUrl, however many clients are created', () => {
+        for (let i = 0; i < 5; i++) BggClient.Create({ fetch, apiKey: 'KEY', baseUrl: 'http://repeat.example.com/bgg' });
+        expect(warn).toHaveBeenCalledTimes(1);
+    });
+
     it.each(['http://localhost:8080', 'http://127.0.0.1:8080', 'http://[::1]:8080', 'https://example.com/x'])(
         'does not warn for %s', (baseUrl) => {
             BggClient.Create({ fetch, apiKey: 'KEY', baseUrl });

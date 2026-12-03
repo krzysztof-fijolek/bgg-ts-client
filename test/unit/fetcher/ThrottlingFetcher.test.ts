@@ -406,6 +406,22 @@ describe('the throttle option', () => {
         expect(getDefaultLimiter(BGG_API_BASE_URL)).toBe((map as Map<string, Limiter>).get(BGG_API_BASE_URL));
     });
 
+    it.each([
+        'https://BoardGameGeek.com/xmlapi2',
+        'https://boardgamegeek.com:443/xmlapi2',
+        'HTTPS://boardgamegeek.com/xmlapi2/',
+    ])('%s shares the default queue of the canonical base URL', (variant) => {
+        expect(getDefaultLimiter(variant)).toBe(getDefaultLimiter(BGG_API_BASE_URL));
+        expect([...((globalThis as Record<symbol, unknown>)[LIMITERS] as Map<string, Limiter>).keys()])
+            .toEqual([BGG_API_BASE_URL]);
+    });
+
+    it('a different path or host keeps its own queue', () => {
+        const base = getDefaultLimiter(BGG_API_BASE_URL);
+        expect(getDefaultLimiter('https://boardgamegeek.com/XMLAPI2')).not.toBe(base);
+        expect(getDefaultLimiter('https://www.boardgamegeek.com/xmlapi2')).not.toBe(base);
+    });
+
     it('reuses a limiter another copy of the package put on the global map', async () => {
         const acquire = jest.fn(() => Promise.resolve());
         (globalThis as Record<symbol, unknown>)[LIMITERS] = new Map([[BGG_API_BASE_URL, { acquire }]]);
