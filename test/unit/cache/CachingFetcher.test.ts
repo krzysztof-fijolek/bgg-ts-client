@@ -406,6 +406,94 @@ describe('adapter failures fall through', () => {
     });
 });
 
+describe('slow or hung adapters', () => {
+    /** The real setImmediate: lets every pending promise chain settle. */
+    const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
+    const never = () => new Promise<never>(() => undefined);
+    const TIMEOUT = Symbol('timeout');
+    /** Resolves to `promise`'s outcome, or TIMEOUT if it has not settled within `ms`. */
+    const within = <T>(promise: Promise<T>, ms = 1000) =>
+        Promise.race([promise.catch((err: unknown) => err), new Promise<typeof TIMEOUT>((r) => setTimeout(() => r(TIMEOUT), ms))]);
+
+    it('abort while getItem pending rejects promptly with kind aborted (per-call signal)', async () => {
+        const fetch = mockFetch();
+        const getItem = jest.fn(never);
+        const client = build({ fetch, cache: { adapter: { getItem, setItem: () => Promise.resolve() } } });
+        const controller = new AbortController();
+
+        const pending = client.hot.query(hot, { signal: controller.signal });
+        await flush();
+        expect(getItem).toHaveBeenCalledTimes(1);
+        controller.abort();
+        const err = await within(pending);
+
+        expect(err).not.toBe(TIMEOUT);
+        expect((err as BggClientError).kind).toBe('aborted');
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('abort while getItem pending rejects promptly with kind aborted (client signal)', async () => {
+        const fetch = mockFetch();
+        const getItem = jest.fn(never);
+        const controller = new AbortController();
+        const client = build({ fetch, signal: controller.signal, cache: { adapter: { getItem, setItem: () => Promise.resolve() } } });
+
+        const pending = client.hot.query(hot);
+        await flush();
+        controller.abort();
+        const err = await within(pending);
+
+        expect(err).not.toBe(TIMEOUT);
+        expect((err as BggClientError).kind).toBe('aborted');
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('a pending getItem with no abort still serves the network once it settles', async () => {
+        const fetch = mockFetch();
+        let answer: (value: unknown) => void = () => undefined;
+        const getItem = () => new Promise<unknown>((resolve) => (answer = resolve));
+        const client = build({ fetch, cache: { adapter: { getItem, setItem: () => Promise.resolve() } } });
+        const controller = new AbortController();
+
+        const pending = client.hot.query(hot, { signal: controller.signal });
+        await flush();
+        answer(null);
+
+        await expect(pending).resolves.toEqual([]);
+        expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('a slow setItem does not delay the response', async () => {
+        const fetch = mockFetch();
+        const setItem = jest.fn(never);
+        const client = build({ fetch, cache: { adapter: { getItem: () => Promise.resolve(null), setItem } } });
+
+        const result = await within(client.hot.query(hot));
+
+        expect(result).toEqual([]);
+        expect(setItem).toHaveBeenCalledTimes(1);
+    });
+
+    it('a rejecting setItem causes no unhandled rejection', async () => {
+        const unhandled = jest.fn();
+        process.on('unhandledRejection', unhandled);
+        try {
+            const fetch = mockFetch();
+            const setItem = jest.fn(() => Promise.reject(new Error('full')));
+            const client = build({ fetch, cache: { adapter: { getItem: () => Promise.resolve(null), setItem } } });
+
+            await expect(client.hot.query(hot)).resolves.toEqual([]);
+            await flush();
+            await flush();
+
+            expect(setItem).toHaveBeenCalledTimes(1);
+            expect(unhandled).not.toHaveBeenCalled();
+        } finally {
+            process.off('unhandledRejection', unhandled);
+        }
+    });
+});
+
 describe('cache option validation', () => {
     it.each<[string, unknown]>([
         ['a string', 'yes'],

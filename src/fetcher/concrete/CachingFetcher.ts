@@ -2,6 +2,7 @@ import type { IFetcher } from '../interface';
 import type { RequestOptions } from '../../client/dto/RequestOptions';
 import type { CacheAdapter } from '../../cache/CacheAdapter';
 import { sniffBody } from '../../responseparser/sniffBody';
+import { abortReason, linkSignals } from './abort';
 
 export interface CachingFetcherConfig {
   adapter: CacheAdapter;
@@ -9,6 +10,8 @@ export interface CachingFetcherConfig {
   key: (url: string) => string;
   /** The client-wide cookie. When set, nothing is read from or written to the cache. */
   cookie?: string;
+  /** Client-wide cancellation; it also cuts short a pending cache read. */
+  signal?: AbortSignal;
 }
 
 /** What the adapter holds for one URL. */
@@ -39,6 +42,10 @@ const ERROR_BODY = /^\s*(<\?xml[^>]*>\s*)?<errors?[\s>]/i;
  *   (a 202, a 5xx, a network error) throw below and never reach the write.
  * - An adapter that throws or rejects never fails the request: a failed read
  *   falls through to the network, a failed write is ignored.
+ * - A slow adapter never holds a call hostage. A pending read is raced against
+ *   the per-call and client signals, so an abort rejects at once with the
+ *   signal's reason (BaseBggClient.guard makes it kind 'aborted'). A write is
+ *   fire-and-forget: the response returns without waiting for it.
  */
 export class CachingFetcher implements IFetcher<string, string> {
   readonly baseUrl: string | undefined;
@@ -61,25 +68,35 @@ export class CachingFetcher implements IFetcher<string, string> {
       return this.inner.doFetch(url, options);
     }
 
-    const hit = await this.read(key);
+    const hit = await this.read(key, options.signal);
     if (hit !== undefined) return hit;
 
     const body = await this.inner.doFetch(url, options);
     if (this.config.ttlMs > 0 && isCacheable(body)) {
-      await this.write(key, body);
+      // Not awaited: write() never rejects, and a slow store must not delay the body.
+      void this.write(key, body);
     }
     return body;
   }
 
-  /** The cached body, or undefined on a miss, an expired or foreign entry, or an adapter error. */
-  private async read(key: string): Promise<string | undefined> {
-    let stored: unknown;
+  /**
+   * The cached body, or undefined on a miss, an expired or foreign entry, or an
+   * adapter error. Rejects with the abort reason if either signal aborts first.
+   */
+  private async read(key: string, callSignal: AbortSignal | undefined): Promise<string | undefined> {
+    let pending: Promise<unknown>;
     try {
-      stored = await this.config.adapter.getItem(key);
+      pending = Promise.resolve(this.config.adapter.getItem(key)).catch(() => null);
     } catch {
       return undefined;
     }
-    return isLiveEntry(stored) ? stored.body : undefined;
+    const linked = linkSignals([callSignal, this.config.signal]);
+    try {
+      const stored = await untilAborted(pending, linked.signal);
+      return isLiveEntry(stored) ? stored.body : undefined;
+    } finally {
+      linked.dispose();
+    }
   }
 
   private async write(key: string, body: string): Promise<void> {
@@ -91,6 +108,20 @@ export class CachingFetcher implements IFetcher<string, string> {
       // A cache that cannot store is the same as no cache.
     }
   }
+}
+
+/** Settles with `promise` (which must never reject), or rejects with the abort reason as soon as `signal` aborts. */
+function untilAborted<T>(promise: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(abortReason(signal));
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(abortReason(signal));
+    signal.addEventListener('abort', onAbort, { once: true });
+    void promise.then((value) => {
+      signal.removeEventListener('abort', onAbort);
+      resolve(value);
+    });
+  });
 }
 
 function isLiveEntry(value: unknown): value is CacheEntry {

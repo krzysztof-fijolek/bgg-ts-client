@@ -66,6 +66,7 @@ export class BggClient {
                 ttlMs: options.cache.ttlMs ?? DEFAULT_CACHE_TTL_MS,
                 key: options.cache.key ?? defaultCacheKey,
                 cookie: options.cookie,
+                signal: options.signal,
             })
             : retrying;
         const responseParser: IResponseParser<string, any> = new XmlResponseParser(options.parse);
