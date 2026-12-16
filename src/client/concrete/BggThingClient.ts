@@ -7,6 +7,7 @@ import { IResponseParser } from '../../responseparser';
 import { THING_QUERY_LIMIT } from '../../constants';
 import { IBggThingClient } from '..';
 import { PaginatedBggClient } from './PaginatedBggClient';
+import type { EndpointContext } from './BaseBggClient';
 
 export class BggThingClient
   extends PaginatedBggClient<IThingRequest, BggThingDto>
@@ -16,8 +17,9 @@ export class BggThingClient
     fetcher: IFetcher<string, string>,
     responseParser: IResponseParser<string, any>,
     dtoParser: IDtoParser<BggThingDto[]>,
-    paginator: IRequestPaginator
+    paginator: IRequestPaginator,
+    context?: EndpointContext
   ) {
-    super('thing', THING_QUERY_LIMIT, builder, fetcher, responseParser, dtoParser, paginator);
+    super('thing', THING_QUERY_LIMIT, builder, fetcher, responseParser, dtoParser, paginator, context);
   }
 }

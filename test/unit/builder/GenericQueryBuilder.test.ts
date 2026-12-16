@@ -11,7 +11,7 @@ describe('GenericBuilder', () => {
             exact: undefined
         };
 
-        const expected = "type=boardgame,boardgameexpansion&query=Exit The Game"
+        const expected = "type=boardgame,boardgameexpansion&query=Exit%20The%20Game"
 
         const url = builder.build(request);
 

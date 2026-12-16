@@ -56,18 +56,7 @@ describe('IBggThingClient', () => {
     //     expect(xmlResponseParserMock.prototype.parseResponse).toHaveBeenCalledTimes(1);
     //     expect(bggThingDtoParserMock.prototype.jsonToDto).toHaveBeenCalledTimes(1);
     // });
-    test('should report progress one time with main progressHandler', async () => {
-        let count = 0;
-
-        thingClient.progressHandler = (_data) => {
-            count++;
-        };
-
-        await thingClient.queryWithProgress({ id: 250621 });
-
-        expect(count).toEqual(1);
-    });
-    test('should report progress one time with function progressHandler', async () => {
+    test('should report progress one time with onProgress callback', async () => {
         let count = 0;
 
         await thingClient.queryWithProgress({ id: 250621 }, { limit: 1 }, (_data) => {
@@ -76,18 +65,7 @@ describe('IBggThingClient', () => {
 
         expect(count).toEqual(1);
     });
-    test('should report progress multiple times with main progressHandler', async () => {
-        let count = 0;
-
-        thingClient.progressHandler = (_data) => {
-            count++;
-        };
-
-        await thingClient.queryWithProgress({ id: [...thingsId] }, { limit: 50 });
-
-        expect(count).toBeGreaterThanOrEqual(33);
-    });
-    test('should report progress multiple times with function progressHandler', async () => {
+    test('should report progress multiple times with onProgress callback', async () => {
         let count = 0;
 
         await thingClient.queryWithProgress({ id: [...thingsId.slice(0, 10)] }, { limit: 1 }, (_data) => {

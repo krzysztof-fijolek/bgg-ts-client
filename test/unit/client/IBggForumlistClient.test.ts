@@ -2,7 +2,6 @@ import { BggForumlistClient, IBggForumlistClient } from '../../../src/client';
 import { BggForumlistDtoParser } from '../../../src/dto';
 import { BggClientError } from '../../../src/errors';
 import { TextFetcher } from '../../../src/fetcher';
-import { RequestPaginator } from '../../../src/paginator';
 import { GenericQueryBuilder } from '../../../src/query';
 import { IForumlistRequest } from '../../../src/request';
 import { XmlResponseParser } from '../../../src/responseparser';
@@ -27,8 +26,7 @@ describe('IBggForumlistClient', () => {
         new GenericQueryBuilder<IForumlistRequest>(),
         textFetcherMock.prototype,
         xmlResponseParserMock.prototype,
-        dtoParserMock.prototype,
-        new RequestPaginator()
+        dtoParserMock.prototype
     );
 
     test('query() should call all dependencies once for a single id', async () => {
@@ -54,31 +52,5 @@ describe('IBggForumlistClient', () => {
         const error = await forumlistClient.query({ id: 227002 }).catch((e) => e);
         expect(error).toBeInstanceOf(BggClientError);
         expect((error as BggClientError).endpoint).toBe('forumlist');
-    });
-
-    test('queryWithProgress() should report progress for a single page', async () => {
-        let lastProgress;
-        await forumlistClient.queryWithProgress({ id: 227002 }, { limit: 1 }, (p) => {
-            lastProgress = p;
-        });
-        expect(lastProgress).toMatchObject({
-            current: expect.any(Number),
-            total: expect.any(Number),
-            data: expect.any(Array),
-        });
-    });
-
-    test('queryWithProgress() should invoke both param and instance handlers', async () => {
-        let paramCount = 0;
-        let instanceCount = 0;
-        forumlistClient.progressHandler = (_p) => {
-            instanceCount++;
-        };
-        await forumlistClient.queryWithProgress({ id: 227002 }, { limit: 1 }, (_p) => {
-            paramCount++;
-        });
-        expect(paramCount).toBe(1);
-        expect(instanceCount).toBe(1);
-        forumlistClient.progressHandler = undefined;
     });
 });

@@ -1,1 +1,1 @@
-export { IResponseParser } from './IResponseParser';
+export type { IResponseParser, ParseContext } from './IResponseParser';

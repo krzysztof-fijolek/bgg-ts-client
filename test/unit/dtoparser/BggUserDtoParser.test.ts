@@ -58,4 +58,18 @@ describe('BggUserDtoParser', () => {
     const out = parser.parse(await xmlParser.parseResponse(xml));
     expect(typeof out[0].extras).toBe('object');
   });
+
+  it('drops buddies, guilds and top/hot items that lack a required field instead of emitting ""', async () => {
+    const raw = `<user id="1" name="u" termsofuse="x">
+      <buddies total="3" page="1"><buddy id="10" name="a"/><buddy id="11" name=""/><buddy name="nobody"/></buddies>
+      <guilds total="2" page="1"><guild id="20" name="g"/><guild id="21"/></guilds>
+      <top domain="boardgame"><item rank="1" type="thing" id="30" name="t"/><item rank="2" type="thing" id="31"/><item rank="3" id="32" name="n"/></top>
+      <hot domain="boardgame"><item rank="1" type="thing" id="40" name="h"/><item type="thing" id="41" name="h2"/></hot>
+    </user>`;
+    const [u] = parser.parse(await xmlParser.parseResponse(raw));
+    expect(u.buddies).toEqual([{ id: 10, name: 'a' }]);
+    expect(u.guilds).toEqual([{ id: 20, name: 'g' }]);
+    expect(u.top).toEqual([{ id: 30, rank: 1, type: 'thing', name: 't' }]);
+    expect(u.hot).toEqual([{ id: 40, rank: 1, type: 'thing', name: 'h' }]);
+  });
 });

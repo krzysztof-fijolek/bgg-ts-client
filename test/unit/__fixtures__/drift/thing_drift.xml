@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<items termsofuse="https://boardgamegeek.com/xmlapi/termsofuse">
+  <item type="boardgame" id="1">
+    <name type="primary" sortindex="1" value="Empty Year"/>
+    <yearpublished value=""/>
+    <playingtime value="45"/>
+  </item>
+  <item type="boardgame" id="2">
+    <name type="primary" sortindex="1" value="Ancient"/>
+    <yearpublished value="-3500"/>
+    <playingtime value="60"/>
+  </item>
+  <item type="boardgame" id="3">
+    <name type="primary" sortindex="1" value="Versions"/>
+    <versions>
+      <item type="boardgameversion" id="10">
+        <name type="alternate" sortindex="1" value="No Canonical"/>
+        <yearpublished value="2001"/>
+      </item>
+    </versions>
+  </item>
+</items>

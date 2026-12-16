@@ -16,6 +16,7 @@ export class BggCollectionDtoParser extends BaseDtoParser<BggCollectionDto> {
       pubdate: this.dateRfc2822(this.attr(wrapper, 'pubdate')),
       termsofuse: this.attr(wrapper, 'termsofuse'),
       items,
+      extras: this.extras(wrapper, ['totalitems', 'pubdate', 'termsofuse'], ['item']),
     };
   }
 
@@ -34,7 +35,8 @@ export class BggCollectionDtoParser extends BaseDtoParser<BggCollectionDto> {
       thumbnail: this.text(raw?.thumbnail),
       status: this.mapStatus(raw?.status),
       numplays: this.int(this.text(raw?.numplays)),
-      comment: this.text(raw?.comment),
+      // `comment` is in ARRAY_ELEMENTS (for thing comments), so it arrives as an array.
+      comment: this.text(this.toArray(raw?.comment)[0]),
       wishlistcomment: this.text(raw?.wishlistcomment),
       wantpartslist: this.text(raw?.wantpartslist),
       haspartslist: this.text(raw?.haspartslist),

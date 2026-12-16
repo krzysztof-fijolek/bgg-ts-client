@@ -1,4 +1,4 @@
-export { BaseBggClient } from './BaseBggClient';
+export { BaseBggClient, SingleEntityBggClient } from './BaseBggClient';
 export { PaginatedBggClient } from './PaginatedBggClient';
 export { BggThingClient } from './BggThingClient';
 export { BggFamilyClient } from './BggFamilyClient';
@@ -7,7 +7,7 @@ export { BggForumClient } from './BggForumClient';
 export { BggThreadClient } from './BggThreadClient';
 export { BggUserClient } from './BggUserClient';
 export { BggGuildClient } from './BggGuildClient';
-export { BggPlayClient } from './BggPlaysClient';
+export { BggPlaysClient } from './BggPlaysClient';
 export { BggCollectionClient } from './BggCollectionClient';
 export { BggSearchClient } from './BggSearchClient';
 export { BggHotClient } from './BggHotClient';

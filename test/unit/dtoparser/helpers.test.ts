@@ -86,6 +86,12 @@ describe('dateRfc2822', () => {
     const d = dateRfc2822('Sat, 15 Jan 2022 17:12:38 +0000');
     expect(d!.toISOString()).toBe('2022-01-15T17:12:38.000Z');
   });
+
+  it('maps the epoch "never" sentinel to undefined', () => {
+    expect(dateRfc2822('Thu, 01 Jan 1970 00:00:00 +0000')).toBeUndefined();
+    expect(dateRfc2822('Thu, 01 Jan 1970 01:00:00 +0100')).toBeUndefined();
+    expect(dateRfc2822('Thu, 01 Jan 1970 00:00:01 +0000')!.getTime()).toBe(1000);
+  });
 });
 
 describe('extras', () => {
@@ -99,5 +105,27 @@ describe('extras', () => {
       '@_unknownAttr': 'x',
       surpriseChild: { '@_v': '7' },
     });
+  });
+});
+
+describe('empty values (contract §1.8.3)', () => {
+  it('text() is undefined for an empty or blank element', () => {
+    expect(text('')).toBeUndefined();
+    expect(text({ '#text': '' })).toBeUndefined();
+    expect(text('  \n\t')).toBeUndefined();
+    expect(text(' a ')).toBe(' a ');
+  });
+
+  it('int() and num() are undefined for a blank string, not 0', () => {
+    expect(int(' ')).toBeUndefined();
+    expect(num('\t')).toBeUndefined();
+    expect(int(' ', 5)).toBe(5);
+    expect(int(' 7 ')).toBe(7);
+  });
+
+  it('dateBggLocal() maps the zero date to undefined', () => {
+    expect(dateBggLocal('0000-00-00 00:00:00')).toBeUndefined();
+    expect(dateBggLocal('2020-00-10 00:00:00')).toBeUndefined();
+    expect(dateBggLocal('2020-02-00 00:00:00')).toBeUndefined();
   });
 });

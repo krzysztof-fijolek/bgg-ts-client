@@ -1,5 +1,6 @@
-import { BaseListItemDtoParser } from './BaseDtoParser';
+import { BaseEntityDtoParser } from './BaseDtoParser';
 import {
+  BggPollDto,
   BggThingDto,
   BggThingStatsDto,
   BggThingVersionDto,
@@ -8,13 +9,28 @@ import {
   BggMarketplaceItemDto,
 } from '../../concrete/BggThingDto';
 
-export class BggThingDtoParser extends BaseListItemDtoParser<BggThingDto> {
+const KNOWN_CHILDREN = [
+  'thumbnail', 'image', 'name', 'description', 'yearpublished', 'minplayers', 'maxplayers',
+  'playingtime', 'minplaytime', 'maxplaytime', 'minage', 'link', 'poll', 'poll-summary',
+  'statistics', 'videos', 'comments', 'marketplacelistings', 'versions',
+];
+
+export class BggThingDtoParser extends BaseEntityDtoParser<BggThingDto> {
   protected extractData(parsed: any): any {
     return parsed?.items?.item;
   }
 
   protected mapItem(raw: any): BggThingDto {
     const names = this.toArray(raw?.name).map((n: any) => this.mapName(n));
+    const polls: BggPollDto[] = [];
+    const unknownPolls: unknown[] = [];
+    for (const rawPoll of this.toArray(raw?.poll)) {
+      const mapped = this.mapPoll(rawPoll);
+      if (mapped) polls.push(mapped);
+      else unknownPolls.push(rawPoll);
+    }
+    const extras = this.extras(raw, ['id', 'type'], KNOWN_CHILDREN);
+    if (unknownPolls.length > 0) extras['poll'] = unknownPolls;
     return {
       id: this.int(this.attr(raw, 'id'))!,
       type: this.attr(raw, 'type'),
@@ -34,7 +50,7 @@ export class BggThingDtoParser extends BaseListItemDtoParser<BggThingDto> {
       maxplaytime: this.int(this.attr(raw?.maxplaytime, 'value')),
       minage: this.int(this.attr(raw?.minage, 'value')),
       links: this.toArray(raw?.link).map((l: any) => this.mapLink(l)),
-      polls: this.toArray(raw?.poll).map((p: any) => this.mapPoll(p)),
+      polls,
       pollSummary: raw?.['poll-summary']
         ? this.toArray(raw['poll-summary']).map((p: any) => this.mapPollSummary(p))
         : undefined,
@@ -43,15 +59,7 @@ export class BggThingDtoParser extends BaseListItemDtoParser<BggThingDto> {
       comments: raw?.comments ? this.mapComments(raw.comments) : undefined,
       marketplace: raw?.marketplacelistings ? this.mapMarket(raw.marketplacelistings) : undefined,
       versions: raw?.versions ? this.mapVersions(raw.versions) : undefined,
-      extras: this.extras(
-        raw,
-        ['id', 'type'],
-        [
-          'thumbnail', 'image', 'name', 'description', 'yearpublished', 'minplayers', 'maxplayers',
-          'playingtime', 'minplaytime', 'maxplaytime', 'minage', 'link', 'poll', 'poll-summary',
-          'statistics', 'videos', 'comments', 'marketplacelistings', 'versions',
-        ],
-      ),
+      extras,
     };
   }
 
@@ -112,18 +120,23 @@ export class BggThingDtoParser extends BaseListItemDtoParser<BggThingDto> {
   }
 
   private mapMarket(raw: any): BggMarketplaceItemDto[] {
-    return this.toArray(raw?.listing).map((l: any) => ({
-      listdate: this.dateBggLocal(this.attr(l?.listdate, 'value')),
-      price: {
-        currency: this.attr(l?.price, 'currency'),
-        value: this.num(this.attr(l?.price, 'value')),
-      },
-      condition: this.attr(l?.condition, 'value'),
-      notes: this.attr(l?.notes, 'value'),
-      link: {
-        href: this.attr(l?.link, 'href'),
-        title: this.attr(l?.link, 'title'),
-      },
-    }));
+    return this.toArray(raw?.listing).map((l: any) => {
+      // `link` is in the response parser's ARRAY_ELEMENTS, so it arrives as an array.
+      const link = this.toArray(l?.link)[0];
+      return {
+        // BGG sends RFC 2822 here (`Sat, 25 Feb 2017 07:28:00 +0000`).
+        listdate: this.dateRfc2822(this.attr(l?.listdate, 'value')),
+        price: {
+          currency: this.attr(l?.price, 'currency'),
+          value: this.num(this.attr(l?.price, 'value')),
+        },
+        condition: this.attr(l?.condition, 'value'),
+        notes: this.attr(l?.notes, 'value'),
+        link: {
+          href: this.attr(link, 'href'),
+          title: this.attr(link, 'title'),
+        },
+      };
+    });
   }
 }

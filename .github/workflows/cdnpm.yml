@@ -1,38 +1,73 @@
 name: CD - NPM
 
+# Publishing is tag-driven: push `vX.Y.Z` (matching package.json "version")
+# to release. workflow_dispatch reruns a failed publish for an existing tag.
 on:
   push:
-      branches: [main]
-jobs:
-  build:
-    name: Build, test then publish to NPM registry
+    tags: ['v*']
+  workflow_dispatch:
 
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        node: ['14.x']
-        os: [ubuntu-latest]
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  publish:
+    name: Build, test then publish to npm
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
 
-      - name: Use Node ${{ matrix.node }}
-        uses: actions/setup-node@v1
+      - name: Use Node 20
+        uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node }}
+          node-version: '20.x'
+          registry-url: 'https://registry.npmjs.org'
+          cache: yarn
 
-      - name: Install deps and build (with cache)
-        uses: bahmutov/npm-install@v1
+      - name: Install deps
+        run: yarn install --frozen-lockfile
+
+      - name: Typecheck
+        run: yarn typecheck
 
       - name: Test
-        run: yarn test --ci --coverage --maxWorkers=2
-      
-      - name: Build
+        run: yarn test --ci --maxWorkers=2
+
+      # `yarn build` ends in scripts/verify-exports.js; a bad exports map fails
+      # the release here rather than in a consumer's resolver.
+      - name: Build and verify the published entry points
         run: yarn build
 
-      - name: Publish to Npm
+      # Packs, installs the tarball into a temp project and resolves it by name
+      # (CJS, ESM, browser condition), as CI does.
+      - name: Verify the packed package
+        run: yarn verify:pack
+
+      - name: Tag matches package.json version
+        run: |
+          PKG_VERSION="v$(node -p "require('./package.json').version")"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            echo "::error::Run this workflow from a tag (got ${GITHUB_REF_TYPE} ${GITHUB_REF_NAME})."
+            exit 1
+          fi
+          if [ "${GITHUB_REF_NAME}" != "${PKG_VERSION}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json ${PKG_VERSION}."
+            exit 1
+          fi
+
+      # A prerelease (v1.2.3-rc.1: the version has a "-") goes to the "next"
+      # dist-tag; only a plain v1.2.3 becomes "latest". npm 10 would otherwise
+      # publish a prerelease as latest.
+      - name: Publish to npm
         env:
-          NPM_TOKEN: ${{secrets.NPM_TOKEN}}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: yarn run semantic-release
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          case "${GITHUB_REF_NAME}" in
+            v*-*) DIST_TAG=next ;;
+            *) DIST_TAG=latest ;;
+          esac
+          echo "Publishing ${GITHUB_REF_NAME} with dist-tag ${DIST_TAG}"
+          npm publish --provenance --access public --tag "${DIST_TAG}"

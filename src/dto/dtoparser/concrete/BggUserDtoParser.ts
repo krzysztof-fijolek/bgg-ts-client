@@ -1,7 +1,7 @@
-import { BaseListItemDtoParser } from './BaseDtoParser';
+import { BaseEntityDtoParser } from './BaseDtoParser';
 import { BggUserDto } from '../../concrete/BggUserDto';
 
-export class BggUserDtoParser extends BaseListItemDtoParser<BggUserDto> {
+export class BggUserDtoParser extends BaseEntityDtoParser<BggUserDto> {
   protected extractData(parsed: any): any {
     return parsed?.user;
   }
@@ -45,19 +45,23 @@ export class BggUserDtoParser extends BaseListItemDtoParser<BggUserDto> {
 
   private mapBuddiesOrGuilds(node: any, childKey: 'buddy' | 'guild') {
     if (!node) return undefined;
-    return this.toArray(node?.[childKey]).map((b: any) => ({
-      id: this.int(this.attr(b, 'id'))!,
-      name: this.attr(b, 'name') || '',
-    }));
+    // An entry without its id or name cannot be represented (contract §1.8.3: no ""), so it is dropped.
+    return this.toArray(node?.[childKey])
+      .map((b: any) => ({ id: this.int(this.attr(b, 'id')), name: this.attr(b, 'name') || undefined }))
+      .filter((b): b is { id: number; name: string } => b.id !== undefined && b.name !== undefined);
   }
 
   private mapTopHot(node: any) {
     if (!node) return undefined;
-    return this.toArray(node?.item).map((it: any) => ({
-      id: this.int(this.attr(it, 'id'))!,
-      rank: this.int(this.attr(it, 'rank'))!,
-      type: this.attr(it, 'type') || '',
-      name: this.attr(it, 'name') || '',
-    }));
+    // Entries missing a required field are dropped rather than filled with "" (contract §1.8.3).
+    return this.toArray(node?.item)
+      .map((it: any) => ({
+        id: this.int(this.attr(it, 'id')),
+        rank: this.int(this.attr(it, 'rank')),
+        type: this.attr(it, 'type') || undefined,
+        name: this.attr(it, 'name') || undefined,
+      }))
+      .filter((it): it is { id: number; rank: number; type: string; name: string } =>
+        it.id !== undefined && it.rank !== undefined && it.type !== undefined && it.name !== undefined);
   }
 }

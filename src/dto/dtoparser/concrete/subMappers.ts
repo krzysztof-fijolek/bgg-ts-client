@@ -18,7 +18,7 @@ export function mapLink(raw: any) {
   };
 }
 
-export function mapPoll(raw: any): BggPollDto {
+export function mapPoll(raw: any): BggPollDto | undefined {
   const name = attr(raw, 'name') as BggPollDto['name'];
   const title = attr(raw, 'title');
   const totalvotes = int(attr(raw, 'totalvotes'));
@@ -35,22 +35,30 @@ export function mapPoll(raw: any): BggPollDto {
   }
 
   if (name === 'suggested_playerage') {
-    const inner = raw?.results?.result ?? raw?.results;
-    const results = toArray(inner).map((r: any) => ({
+    const results = pollResults(raw).map((r: any) => ({
       value: attr(r, 'value'),
       numvotes: int(attr(r, 'numvotes')),
     }));
     return { name, title, totalvotes, results };
   }
 
-  // language_dependence
-  const inner = raw?.results?.result ?? raw?.results;
-  const results = toArray(inner).map((r: any) => ({
+  if (name !== 'language_dependence') return undefined;
+
+  const results = pollResults(raw).map((r: any) => ({
     level: int(attr(r, 'level')),
     value: attr(r, 'value'),
     numvotes: int(attr(r, 'numvotes')),
   }));
-  return { name: 'language_dependence', title, totalvotes, results };
+  return { name, title, totalvotes, results };
+}
+
+/**
+ * The `<result>` nodes of a poll that has a single `<results>` block. The
+ * response parser always gives `results` and `result` as arrays (its
+ * ARRAY_ELEMENTS); a lone object is accepted too.
+ */
+function pollResults(raw: any): any[] {
+  return toArray(raw?.results).flatMap((block: any) => toArray(block?.result));
 }
 
 export function mapThingVersion(raw: any): BggThingVersionDto {

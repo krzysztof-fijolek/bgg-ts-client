@@ -1,14 +1,19 @@
-import { IRequest } from "../../request";
 import { IQueryBuilder } from "../interface";
 
-export class GenericQueryBuilder<T extends IRequest> implements IQueryBuilder<T> {
-    build(parameter: T extends IRequest ? any : any): string {
+const encode = (value: unknown): string =>
+    Array.isArray(value)
+        ? value.map(item => encodeURIComponent(String(item))).join(",")
+        : encodeURIComponent(String(value));
+
+export class GenericQueryBuilder<T extends object> implements IQueryBuilder<T> {
+    build(parameter: any): string {
       return Object.keys(parameter)
-        .filter(property => parameter[property] !== null && parameter[property] !== undefined && typeof parameter[property] !== 'undefined')
-        .map(property => {
-          const value = parameter[property].toString();
-          return `${property}=${value}`;
+        // An empty array is dropped like undefined, rather than sent as `key=`.
+        .filter(property => {
+            const value = parameter[property];
+            return value !== null && value !== undefined && !(Array.isArray(value) && value.length === 0);
         })
+        .map(property => `${property}=${encode(parameter[property])}`)
         .join("&");
     }
 }

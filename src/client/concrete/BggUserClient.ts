@@ -4,17 +4,30 @@ import { IQueryBuilder } from "../../query";
 import { IUserRequest } from "../../request";
 import { IResponseParser } from "../../responseparser";
 import { IBggUserClient } from "../interface";
-import { BaseBggClient } from "./BaseBggClient";
+import type { RequestOptions } from "../dto/RequestOptions";
+import { BggApiError } from "../../errors";
+import { SingleEntityBggClient, EndpointContext } from "./BaseBggClient";
 
 export class BggUserClient
-    extends BaseBggClient<IUserRequest, BggUserDto[]>
+    extends SingleEntityBggClient<IUserRequest, BggUserDto>
     implements IBggUserClient {
     constructor(
         builder: IQueryBuilder<IUserRequest>,
         fetcher: IFetcher<string, string>,
         responseParser: IResponseParser<string, any>,
-        dtoParser: IDtoParser<BggUserDto[]>
+        dtoParser: IDtoParser<BggUserDto[]>,
+        context?: EndpointContext
     ) {
-        super('user', builder, fetcher, responseParser, dtoParser);
+        super('user', builder, fetcher, responseParser, dtoParser, context);
+    }
+
+    /** BGG answers an unknown user name with HTTP 404 (an HTML page), so 404 here means not found. */
+    protected async internalQuery(request: IUserRequest, options: RequestOptions): Promise<BggUserDto[]> {
+        try {
+            return await super.internalQuery(request, options);
+        } catch (err) {
+            if (err instanceof BggApiError && err.statusCode === 404) return [];
+            throw err;
+        }
     }
 }

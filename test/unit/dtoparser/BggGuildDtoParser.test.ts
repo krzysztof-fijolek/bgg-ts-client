@@ -42,7 +42,7 @@ describe('BggGuildDtoParser', () => {
 
   it('parses members with count, page, and user list with Date date', async () => {
     const out = parser.parse(await xmlParser.parseResponse(xml));
-    const m = out[0].members;
+    const m = out[0].members!;
     expect(typeof m.count).toBe('number');
     expect(m.count).toBe(16974);
     expect(typeof m.page).toBe('number');
@@ -57,5 +57,13 @@ describe('BggGuildDtoParser', () => {
   it('produces extras object on guild', async () => {
     const out = parser.parse(await xmlParser.parseResponse(xml));
     expect(typeof out[0].extras).toBe('object');
+  });
+
+  it('drops members without a name instead of emitting ""', async () => {
+    const raw = `<guild id="1" name="g" created="Sat, 15 Jan 2022 17:12:38 +0000" termsofuse="x">
+      <members count="2" page="1"><member name="kept" date="Sat, 15 Jan 2022 17:12:38 +0000"/><member name="" date="Sat, 15 Jan 2022 17:12:38 +0000"/></members>
+    </guild>`;
+    const [g] = parser.parse(await xmlParser.parseResponse(raw));
+    expect(g.members!.users.map((u) => u.name)).toEqual(['kept']);
   });
 });

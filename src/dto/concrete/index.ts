@@ -16,8 +16,8 @@ export { BggFamilyDto } from './BggFamilyDto';
 export { BggForumlistDto, BggForumDescriptorDto } from './BggForumlistDto';
 export { BggForumDto, BggForumThreadDto } from './BggForumDto';
 export { BggThreadDto, BggThreadArticleDto } from './BggThreadDto';
-export { BggUserDto } from './BggUserDto';
-export { BggGuildDto } from './BggGuildDto';
+export { BggUserDto, BggUserListEntryDto, BggUserRankedEntryDto } from './BggUserDto';
+export { BggGuildDto, BggGuildMemberDto, BggGuildMembersDto } from './BggGuildDto';
 export {
   BggPlaysDto,
   BggPlayDto,

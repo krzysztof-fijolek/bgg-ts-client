@@ -6,6 +6,7 @@
     "module": "commonjs",
     "noEmit": true,
     "declaration": false,
-    "sourceMap": false
+    "sourceMap": false,
+    "inlineSources": false
   }
 }

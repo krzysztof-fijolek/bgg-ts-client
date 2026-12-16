@@ -1,5 +1,4 @@
-import { IRequest } from "../../request/interface";
 
-export interface IQueryBuilder<T extends IRequest> {
+export interface IQueryBuilder<T extends object> {
     build(parameter: T): string;
 }

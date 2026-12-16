@@ -5,6 +5,7 @@ export interface BggPlaysDto {
   page: number | undefined;
   termsofuse: string | undefined;
   plays: BggPlayDto[];
+  extras: Record<string, unknown>;
 }
 
 export interface BggPlayDto {

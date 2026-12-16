@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["src", "test/types", "test/readme", "types"],
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true,
+    "declaration": false,
+    "sourceMap": false,
+    "inlineSources": false,
+    // README snippets import 'bgg-ts-client' exactly as consumers do.
+    "paths": { "bgg-ts-client": ["./src/index.ts"] }
+  }
+}

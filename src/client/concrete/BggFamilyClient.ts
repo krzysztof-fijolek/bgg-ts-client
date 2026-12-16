@@ -7,6 +7,7 @@ import { IResponseParser } from "../../responseparser";
 import { FAMILY_QUERY_LIMIT } from "../../constants";
 import { IBggFamilyClient } from "../interface";
 import { PaginatedBggClient } from "./PaginatedBggClient";
+import type { EndpointContext } from "./BaseBggClient";
 
 export class BggFamilyClient
     extends PaginatedBggClient<IFamilyRequest, BggFamilyDto>
@@ -16,8 +17,9 @@ export class BggFamilyClient
         fetcher: IFetcher<string, string>,
         responseParser: IResponseParser<string, any>,
         dtoParser: IDtoParser<BggFamilyDto[]>,
-        paginator: IRequestPaginator
+        paginator: IRequestPaginator,
+        context?: EndpointContext
     ) {
-        super('family', FAMILY_QUERY_LIMIT, builder, fetcher, responseParser, dtoParser, paginator);
+        super('family', FAMILY_QUERY_LIMIT, builder, fetcher, responseParser, dtoParser, paginator, context);
     }
 }

@@ -1,20 +1,42 @@
-import { IDtoParser, BggGuildDto } from "../../dto";
+import { IDtoParser, BggGuildDto, BggGuildMemberDto } from "../../dto";
 import { IFetcher } from "../../fetcher";
+import { walkPages, collectAll } from "../../paginator/PageWalker";
 import { IQueryBuilder } from "../../query";
 import { IGuildRequest } from "../../request";
 import { IResponseParser } from "../../responseparser";
 import { IBggGuildClient } from "../interface";
-import { BaseBggClient } from "./BaseBggClient";
+import type { IterateOptions } from "../dto/RequestOptions";
+import { SingleEntityBggClient, EndpointContext } from "./BaseBggClient";
+
+const PAGE_SIZE = 25;
 
 export class BggGuildClient
-    extends BaseBggClient<IGuildRequest, BggGuildDto[]>
+    extends SingleEntityBggClient<IGuildRequest, BggGuildDto>
     implements IBggGuildClient {
     constructor(
         builder: IQueryBuilder<IGuildRequest>,
         fetcher: IFetcher<string, string>,
         responseParser: IResponseParser<string, any>,
-        dtoParser: IDtoParser<BggGuildDto[]>
+        dtoParser: IDtoParser<BggGuildDto[]>,
+        context?: EndpointContext
     ) {
-        super('guild', builder, fetcher, responseParser, dtoParser);
+        super('guild', builder, fetcher, responseParser, dtoParser, context);
+    }
+
+    /** Every guild member, page after page; each page goes through `query`. */
+    iterate(request: IGuildRequest, options?: IterateOptions): AsyncIterableIterator<BggGuildMemberDto> {
+        const { maxPages, callOptions, startPage } = this.iterateSetup(request, options);
+        return walkPages<IGuildRequest, BggGuildDto | undefined, BggGuildMemberDto>({
+            endpoint: this.endpointName,
+            pageSize: PAGE_SIZE,
+            fetchPage: (req, page) => this.query({ ...req, members: 1 as const, page }, callOptions),
+            getItems: (page) => page?.members?.users ?? [],
+            itemKey: (item) => item.name,
+            getTotal: (page) => page?.members?.count,
+        }, request, startPage, maxPages);
+    }
+
+    async queryAll(request: IGuildRequest, options?: IterateOptions): Promise<BggGuildMemberDto[]> {
+        return collectAll(this.iterate(request, options));
     }
 }

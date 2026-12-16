@@ -34,7 +34,7 @@ describe('mapPoll', () => {
         ] },
       ],
     };
-    const out = mapPoll(raw);
+    const out = mapPoll(raw)!;
     expect(out.name).toBe('suggested_numplayers');
     expect(out.totalvotes).toBe(100);
     expect((out as any).results[0].numplayers).toBe('1');
@@ -47,7 +47,7 @@ describe('mapPoll', () => {
         { '@_value': '12', '@_numvotes': '30' },
       ] },
     };
-    const out = mapPoll(raw);
+    const out = mapPoll(raw)!;
     expect(out.name).toBe('suggested_playerage');
     expect((out as any).results).toEqual([{ value: '12', numvotes: 30 }]);
   });
@@ -58,7 +58,7 @@ describe('mapPoll', () => {
         { '@_level': '1', '@_value': 'No necessary in-game text', '@_numvotes': '10' },
       ] },
     };
-    const out = mapPoll(raw);
+    const out = mapPoll(raw)!;
     expect(out.name).toBe('language_dependence');
     expect((out as any).results[0]).toEqual({ level: 1, value: 'No necessary in-game text', numvotes: 10 });
   });

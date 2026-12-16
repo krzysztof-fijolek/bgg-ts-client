@@ -1,4 +1,4 @@
-import { BggApiError, BggParseError, BggClientError, BggTimeoutError, BggRateLimitError } from '../../../src/errors';
+import { BggApiError, BggParseError, BggClientError, BggQueuedError, BggRateLimitError } from '../../../src/errors';
 
 describe('BggErrors', () => {
     describe('BggApiError', () => {
@@ -28,7 +28,7 @@ describe('BggErrors', () => {
         it('should truncate raw data to 500 chars', () => {
             const longData = 'x'.repeat(1000);
             const error = new BggParseError('Parse failed', longData);
-            expect(error.rawData!.length).toBe(500);
+            expect(error.bodyPreview!.length).toBe(500);
         });
     });
 
@@ -50,12 +50,12 @@ describe('BggErrors', () => {
     });
 });
 
-describe('BggTimeoutError', () => {
+describe('BggQueuedError', () => {
   it('extends BggApiError with status 202 and exposes attempts/url', () => {
-    const err = new BggTimeoutError('https://example.com/q', 8);
+    const err = new BggQueuedError('https://example.com/q', 8);
     expect(err).toBeInstanceOf(BggApiError);
     expect(err).toBeInstanceOf(Error);
-    expect(err.name).toBe('BggTimeoutError');
+    expect(err.name).toBe('BggQueuedError');
     expect(err.statusCode).toBe(202);
     expect(err.url).toBe('https://example.com/q');
     expect(err.attempts).toBe(8);
