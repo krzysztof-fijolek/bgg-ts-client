@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 — Unreleased
+## 1.0.0 — 2026-12-16
 
 The first stable release. It ships every breaking change on the roadmap at once.
 From here on, every 1.x release only adds things or fixes bugs: see "Stability
